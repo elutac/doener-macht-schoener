@@ -1,0 +1,72 @@
+generator client {
+  provider      = "prisma-client-js"
+  // "native" covers local dev; the musl targets cover the Alpine Docker image
+  // (arm64 and x64 VPS hosts) so the copied query engine always matches.
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  email        String   @unique
+  passwordHash String
+  role         String   @default("rater") // informational only
+  createdAt    DateTime @default(now())
+
+  ratings Rating[]
+}
+
+model Shop {
+  id        String   @id @default(cuid())
+  name      String
+  address   String
+  city      String?
+  lat       Float
+  lng       Float
+  notes     String?
+  createdAt DateTime @default(now())
+
+  ratings Rating[]
+  photos  Photo[]
+}
+
+model Rating {
+  id            String   @id @default(cuid())
+  shopId        String
+  userId        String
+  kind          String // "normal" | "veggie"
+  ambiente      Float
+  freundlichkeit Float
+  lage          Float
+  preisLeistung Float
+  geschmack     Float
+  overall       Float // precomputed mean of the 5 categories
+  priceEuro     Float?
+  comment       String?
+  visitedAt     DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  shop   Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos Photo[]
+
+  @@unique([shopId, userId, kind])
+}
+
+model Photo {
+  id        String   @id @default(cuid())
+  filename  String
+  caption   String?
+  shopId    String
+  ratingId  String?
+  createdAt DateTime @default(now())
+
+  shop   Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  rating Rating? @relation(fields: [ratingId], references: [id], onDelete: SetNull)
+}

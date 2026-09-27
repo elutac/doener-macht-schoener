@@ -1,0 +1,73 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { SignJWT, jwtVerify } from "jose";
+import bcrypt from "bcryptjs";
+import { prisma } from "./db";
+
+const COOKIE_NAME = "doener_session";
+const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+
+function secret(): Uint8Array {
+  const s = process.env.AUTH_SECRET;
+  if (!s) throw new Error("AUTH_SECRET is not set");
+  return new TextEncoder().encode(s);
+}
+
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export async function verifyCredentials(
+  email: string,
+  password: string
+): Promise<SessionUser | null> {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) return null;
+  const ok = await bcrypt.compare(password, user.passwordHash);
+  if (!ok) return null;
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
+}
+
+export async function createSession(user: SessionUser): Promise<void> {
+  const token = await new SignJWT({ ...user })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${MAX_AGE}s`)
+    .sign(secret());
+
+  const store = await cookies();
+  store.set(COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: MAX_AGE,
+  });
+}
+
+export async function destroySession(): Promise<void> {
+  const store = await cookies();
+  store.delete(COOKIE_NAME);
+}
+
+export async function getCurrentUser(): Promise<SessionUser | null> {
+  const store = await cookies();
+  const token = store.get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secret());
+    return {
+      id: String(payload.id),
+      name: String(payload.name),
+      email: String(payload.email),
+      role: String(payload.role),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export { COOKIE_NAME };
