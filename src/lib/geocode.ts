@@ -1,3 +1,5 @@
+import { pickCityArea, type CityArea, type NominatimPlace } from "./cityArea";
+
 export interface GeocodeResult {
   displayName: string;
   /** Short "Street 12" form for display. */
@@ -80,4 +82,15 @@ export async function reverseGeocode(lat: number, lng: number): Promise<GeocodeR
   const data = (await res.json()) as NominatimItem & { error?: string };
   if (data.error) return null;
   return { ...toResult(data), lat, lng };
+}
+
+/** Finds the boundary of a city or district by name (e.g. "Dresden" or "Neustadt, Dresden"). */
+export async function findCityArea(name: string): Promise<CityArea | null> {
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("q", name);
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("limit", "10");
+  const res = await nominatimFetch(url);
+  if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
+  return pickCityArea((await res.json()) as NominatimPlace[]);
 }

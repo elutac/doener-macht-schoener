@@ -33,12 +33,14 @@ const DONER_CUISINE = /kebab|doner|döner/i;
 const cache = new Map<string, { at: number; data: FoundPlace[] }>();
 const CACHE_MS = 15 * 60 * 1000;
 
-function query(lat: number, lng: number, r: number) {
-  const around = `(around:${r},${lat},${lng})`;
-  return `[out:json][timeout:25];
+/** Overpass query for döner places inside a city/district boundary (an Overpass area id). */
+export function buildQuery(areaId: number) {
+  // Whole cities (Berlin, Hamburg …) can take a while.
+  return `[out:json][timeout:90];
+area(id:${areaId})->.city;
 (
-  nwr["amenity"~"^(fast_food|restaurant|cafe)$"]["cuisine"~"kebab|doner|döner|shawarma|turkish|falafel|lebanese|arab",i]${around};
-  nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"d[öo]ner|kebab|kebap|d[üu]r[üu]m|lahmacun",i]${around};
+  nwr["amenity"~"^(fast_food|restaurant|cafe)$"]["cuisine"~"kebab|doner|döner|shawarma|turkish|falafel|lebanese|arab",i](area.city);
+  nwr["amenity"~"^(fast_food|restaurant)$"]["name"~"d[öo]ner|kebab|kebap|d[üu]r[üu]m|lahmacun",i](area.city);
 );
 out center tags;`;
 }
@@ -52,12 +54,12 @@ interface OverpassElement {
   tags?: Record<string, string>;
 }
 
-export async function findDoenerPlaces(lat: number, lng: number, radius: number): Promise<FoundPlace[]> {
-  const key = `${lat.toFixed(4)},${lng.toFixed(4)},${radius}`;
+export async function findDoenerPlaces(areaId: number): Promise<FoundPlace[]> {
+  const key = `area:${areaId}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
 
-  const body = new URLSearchParams({ data: query(lat, lng, radius) });
+  const body = new URLSearchParams({ data: buildQuery(areaId) });
   let lastError = "";
   for (const url of ENDPOINTS) {
     try {
@@ -65,7 +67,7 @@ export async function findDoenerPlaces(lat: number, lng: number, radius: number)
         method: "POST",
         body,
         headers: { "User-Agent": "doener-macht-schoener/0.3 (personal doener rating app)" },
-        signal: AbortSignal.timeout(35_000),
+        signal: AbortSignal.timeout(100_000),
         cache: "no-store",
       });
       const text = await res.text();

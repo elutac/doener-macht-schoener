@@ -4,8 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, Clock, Globe, Loader2, LocateFixed, Search } from "lucide-react";
-import { formatDistance, getPosition, type LatLng } from "@/lib/geo";
+import { Check, CheckCircle2, Clock, Globe, Loader2, Search } from "lucide-react";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
@@ -27,73 +26,43 @@ interface Result {
   openingHours?: string;
   cuisine?: string;
   isDoner: boolean;
-  distance: number;
   existingShopId: string | null;
 }
 
-const RADII = [500, 1000, 2000, 5000];
-
-export default function DiscoverClient({ cities }: { cities: Array<{ name: string; lat: number | null; lng: number | null }> }) {
+export default function DiscoverClient({ cities }: { cities: Array<{ name: string }> }) {
   const router = useRouter();
-  const [center, setCenter] = useState<(LatLng & { label: string }) | null>(null);
+  const [cityLabel, setCityLabel] = useState<string | null>(null);
   const [place, setPlace] = useState("");
-  const [radius, setRadius] = useState(1000);
   const [results, setResults] = useState<Result[] | null>(null);
   const [onlyDoner, setOnlyDoner] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<null | "locate" | "search">(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; failed: string[] } | null>(null);
   const [imported, setImported] = useState<Record<string, string>>({});
   const [hover, setHover] = useState<string | undefined>();
 
-  async function search(c: LatLng & { label: string }, r = radius) {
-    setCenter(c);
-    setBusy("search");
+  async function searchCity(e?: React.FormEvent) {
+    e?.preventDefault();
+    const q = place.trim();
+    if (!q) return;
+    setCityLabel(q);
+    setBusy(true);
     setError(null);
     setResults(null);
     try {
-      const res = await fetch(`/api/discover?lat=${c.lat}&lng=${c.lng}&radius=${r}`);
+      const res = await fetch(`/api/discover?city=${encodeURIComponent(q)}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Suche fehlgeschlagen");
       const list: Result[] = data.results;
+      if (data.area) setCityLabel(data.area.name);
       setResults(list);
       // Preselect clear döner places that aren't in the app yet.
       setSelected(new Set(list.filter((x) => x.isDoner && !x.existingShopId).map((x) => x.osmId)));
     } catch (e) {
       setError((e as Error).message);
     }
-    setBusy(null);
-  }
-
-  async function useMyLocation() {
-    setBusy("locate");
-    setError(null);
-    try {
-      const p = await getPosition();
-      await search({ ...p, label: "deinem Standort" });
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(null);
-    }
-  }
-
-  async function searchPlace(e?: React.FormEvent) {
-    e?.preventDefault();
-    const q = place.trim();
-    if (!q) return;
-    const known = cities.find((c) => c.name.toLowerCase() === q.toLowerCase() && c.lat !== null);
-    if (known) return search({ lat: known.lat!, lng: known.lng!, label: known.name });
-    setBusy("search");
-    setError(null);
-    const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
-    const first = (await res.json()).results?.[0];
-    if (!first) {
-      setError("Ort nicht gefunden.");
-      setBusy(null);
-      return;
-    }
-    await search({ lat: first.lat, lng: first.lng, label: q });
+    setBusy(false);
   }
 
   const visible = useMemo(
@@ -142,56 +111,38 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
   return (
     <div className={`space-y-4 ${chosen.length > 0 || progress ? "pb-20" : ""}`}>
       <div className="card space-y-3 p-4">
-        <button onClick={useMyLocation} disabled={!!busy} className="btn-primary w-full py-3 text-base sm:w-auto sm:text-sm">
-          {busy === "locate" ? <Loader2 size={18} className="animate-spin" /> : <LocateFixed size={18} />}
-          In meiner Nähe suchen
-        </button>
-        <form onSubmit={searchPlace} className="flex gap-2">
+        <form onSubmit={searchCity} className="flex gap-2">
           <div className="relative flex-1">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink/35" />
             <input
               value={place}
               onChange={(e) => setPlace(e.target.value)}
               list="discover-cities"
-              placeholder="…oder Stadt / Stadtteil / Adresse"
+              placeholder="Stadt oder Stadtteil, z. B. Dresden"
               className="input pl-9"
-              aria-label="Ort"
+              aria-label="Stadt"
             />
-            <datalist id="discover-cities">
-              {cities.map((c) => <option key={c.name} value={c.name} />)}
-            </datalist>
           </div>
-          <button type="submit" disabled={!!busy || !place.trim()} className="btn">Suchen</button>
+          <button type="submit" disabled={busy || !place.trim()} className="btn-primary">
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+            Alle finden
+          </button>
         </form>
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-medium uppercase tracking-wider text-ink/45">Umkreis</span>
-          <div className="segmented grid flex-1 grid-cols-4 sm:inline-flex sm:flex-none">
-            {RADII.map((r) => (
-              <button
-                key={r}
-                data-active={radius === r}
-                onClick={() => {
-                  setRadius(r);
-                  if (center) search(center, r);
-                }}
-              >
-                {r < 1000 ? `${r} m` : `${r / 1000} km`}
-              </button>
-            ))}
-          </div>
-        </div>
+        <datalist id="discover-cities">
+          {cities.map((c) => <option key={c.name} value={c.name} />)}
+        </datalist>
       </div>
 
       {error && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
 
-      {busy === "search" && (
+      {busy && (
         <div className="card flex items-center gap-3 p-5 text-sm text-ink/60">
           <Loader2 size={18} className="animate-spin text-gold" />
-          Suche Dönerläden{center ? ` um ${center.label}` : ""}… (OpenStreetMap kann ein paar Sekunden brauchen)
+          Suche Dönerläden{cityLabel ? ` in ${cityLabel}` : ""}… (OpenStreetMap kann bei großen Städten bis zu einer Minute brauchen)
         </div>
       )}
 
-      {results && center && (
+      {results && cityLabel && (
         <>
           <div className="card overflow-hidden">
             <MapView
@@ -218,7 +169,7 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-ink/55">
-              {visible.length} Treffer um {center.label}
+              {visible.length} Treffer in {cityLabel}
               {results.length !== visible.length && ` (+${results.length - visible.length} türkisch/orientalisch)`}
             </p>
             <div className="flex gap-2">
@@ -240,7 +191,7 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
 
           {visible.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-ink/50">
-              Nichts gefunden. Größeren Umkreis probieren?
+              Nichts gefunden. Stimmt der Ortsname?
             </p>
           ) : (
             <ul className="card divide-y divide-line overflow-hidden">
@@ -256,8 +207,7 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
                           <div className="truncate font-medium">{r.name}</div>
                           <div className="truncate text-xs text-ink/45">{imported[r.osmId] ? "Gerade übernommen" : "Schon in der App"} · {address(r)}</div>
                         </div>
-                        <span className="shrink-0 text-xs text-ink/45">{formatDistance(r.distance)}</span>
-                      </Link>
+                                              </Link>
                     ) : (
                       <button onClick={() => toggle(r.osmId)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-raised/60">
                         <span
@@ -280,8 +230,7 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
                             </div>
                           )}
                         </div>
-                        <span className="shrink-0 text-xs text-ink/45">{formatDistance(r.distance)}</span>
-                      </button>
+                                              </button>
                     )}
                   </li>
                 );

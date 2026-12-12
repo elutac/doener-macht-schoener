@@ -2,27 +2,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { findDoenerPlaces } from "@/lib/overpass";
+import { findCityArea } from "@/lib/geocode";
 import { distanceKm } from "@/lib/geo";
 
-// Overpass can be slow when busy.
+// Overpass can be slow when busy or for big cities.
 export const maxDuration = 120;
 
-/** Search OpenStreetMap for döner places around a point. */
+/** Search OpenStreetMap for all döner places inside a city or district (`city=Dresden`). */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Bitte anmelden" }, { status: 401 });
 
-  const sp = req.nextUrl.searchParams;
-  const lat = parseFloat(sp.get("lat") ?? "");
-  const lng = parseFloat(sp.get("lng") ?? "");
-  const radius = Math.min(10000, Math.max(200, parseInt(sp.get("radius") ?? "1500", 10) || 1500));
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return NextResponse.json({ error: "Position fehlt" }, { status: 400 });
+  const cityName = req.nextUrl.searchParams.get("city")?.trim().slice(0, 120);
+  if (!cityName) return NextResponse.json({ error: "Stadt fehlt" }, { status: 400 });
+
+  let area;
+  try {
+    area = await findCityArea(cityName);
+  } catch {
+    return NextResponse.json({ error: "Ortssuche gerade nicht erreichbar" }, { status: 502 });
+  }
+  if (!area) {
+    return NextResponse.json({ error: `Keine Stadt „${cityName}“ gefunden.` }, { status: 404 });
   }
 
   let places;
   try {
-    places = await findDoenerPlaces(lat, lng, radius);
+    places = await findDoenerPlaces(area.areaId);
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });
   }
@@ -39,9 +45,12 @@ export async function GET(req: NextRequest) {
             distanceKm(s, p) < 0.08 &&
             (norm(s.name).includes(norm(p.name)) || norm(p.name).includes(norm(s.name)))
         );
-      return { ...p, distance: distanceKm({ lat, lng }, p), existingShopId: existing?.id ?? null };
+      return { ...p, existingShopId: existing?.id ?? null };
     })
-    .sort((a, b) => a.distance - b.distance);
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
 
-  return NextResponse.json({ results });
+  return NextResponse.json({
+    results,
+    area: { name: area.name, displayName: area.displayName, lat: area.lat, lng: area.lng },
+  });
 }
