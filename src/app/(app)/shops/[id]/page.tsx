@@ -26,6 +26,8 @@ import {
   isConsumption,
   parseConsumptionFilter,
 } from "@/lib/consumption";
+import { orderFromColumns, orderSummary } from "@/lib/order";
+import type { OrderPresetInfo } from "@/components/OrderFields";
 import { googleMapsUrl } from "@/lib/googleMaps";
 import { distanceKm, formatDistance } from "@/lib/geo";
 import { CHART, chartUserColors, MAX_CHART_RATERS, userColor } from "@/lib/chartTheme";
@@ -135,9 +137,20 @@ export default async function ShopDetailPage({
       comment: r.comment,
       visitedAt: r.visitedAt.toISOString(),
       consumption: isConsumption(r.consumption) ? r.consumption : null,
+      order: orderFromColumns(r),
       photos: r.photos.map((p) => ({ id: p.id, filename: p.filename })),
     };
   }
+  const presets: OrderPresetInfo[] = user
+    ? (
+        await prisma.orderPreset.findMany({
+          where: { userId: user.id, OR: [{ shopId: null }, { shopId: shop.id }] },
+        })
+      ).flatMap((p) => {
+        const order = orderFromColumns(p);
+        return order ? [{ shopId: p.shopId, kind: p.kind as Kind, order }] : [];
+      })
+    : [];
   // Show the user's own rating first; otherwise start with their usual kind.
   const roleKind: Kind = user?.role.includes("veggie") ? "veggie" : "normal";
   const defaultKind: Kind =
@@ -352,6 +365,17 @@ export default async function ShopDetailPage({
                         <span className="font-display text-2xl font-bold tabular-nums text-gold">{formatScore(r.overall)}</span>
                       </div>
                     </div>
+                    {(() => {
+                      const o = orderFromColumns(r);
+                      return (
+                        o && (
+                          <p className="mt-3 text-xs leading-relaxed text-ink/55">
+                            <span className="mr-1">🥙</span>
+                            {orderSummary(o, r.kind as Kind)}
+                          </p>
+                        )
+                      );
+                    })()}
                     {r.comment && (
                       <p className="mt-3 border-l-2 border-gold/40 pl-3 text-sm italic leading-relaxed text-ink/75">
                         {r.comment}
@@ -387,7 +411,7 @@ export default async function ShopDetailPage({
         <div className="contents lg:block lg:space-y-6">
           <div className="order-2 lg:order-none">
             {user ? (
-              <RatingForm shopId={shop.id} existing={existing} defaultKind={defaultKind} />
+              <RatingForm shopId={shop.id} existing={existing} defaultKind={defaultKind} presets={presets} />
             ) : (
               <LoginPrompt from={`/shops/${shop.id}`} title="Selbst probiert?" />
             )}

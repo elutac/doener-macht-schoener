@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import OrderFields, { type OrderPresetInfo } from "@/components/OrderFields";
 import StarInfo from "@/components/StarInfo";
 import StarRating from "@/components/StarRating";
 import { photoUrl } from "@/lib/photos";
@@ -20,6 +21,7 @@ import {
   type MaybeScores,
   type StoredScores,
 } from "@/lib/scoring";
+import { EMPTY_ORDER, isEmptyOrder, pickPreset, type Order } from "@/lib/order";
 import { starDescription } from "@/lib/starDescriptions";
 import { CONSUMPTIONS, ratedCategories, SKIPPED_CATEGORIES, type Consumption } from "@/lib/consumption";
 
@@ -29,6 +31,7 @@ export interface ExistingRating extends StoredScores {
   comment: string | null;
   visitedAt: string;
   consumption: Consumption | null;
+  order: Order | null;
   photos: { id: string; filename: string }[];
 }
 
@@ -46,10 +49,13 @@ export default function RatingForm({
   shopId,
   existing,
   defaultKind = "normal",
+  presets = [],
 }: {
   shopId: string;
   existing: Partial<Record<Kind, ExistingRating>>;
   defaultKind?: Kind;
+  /** The user's Standardbestellungen (general + this shop's overrides). */
+  presets?: OrderPresetInfo[];
 }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>(defaultKind);
@@ -57,6 +63,8 @@ export default function RatingForm({
   const [scores, setScores] = useState<CategoryScores>(EMPTY);
   const [price, setPrice] = useState("");
   const [comment, setComment] = useState("");
+  const [order, setOrder] = useState<Order>(EMPTY_ORDER);
+  const preset = pickPreset(presets, shopId, kind);
   const [visitedAt, setVisitedAt] = useState(today());
   const [consumption, setConsumption] = useState<Consumption | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -87,6 +95,8 @@ export default function RatingForm({
     );
     setPrice(r?.priceEuro != null ? String(r.priceEuro) : "");
     setComment(r?.comment ?? "");
+    // New ratings start from the Standardbestellung; existing ones keep theirs.
+    setOrder(r ? (r.order ?? EMPTY_ORDER) : (pickPreset(presets, shopId, kind)?.order ?? EMPTY_ORDER));
     setVisitedAt(r ? r.visitedAt.slice(0, 10) : today());
     setConsumption(r?.consumption ?? null);
     setFiles([]);
@@ -129,6 +139,7 @@ export default function RatingForm({
         priceEuro: parsedPrice,
         comment,
         consumption,
+        order: isEmptyOrder(order) ? null : order,
         visitedAt: new Date(`${visitedAt}T12:00:00`).toISOString(),
       }),
     });
@@ -300,6 +311,16 @@ export default function RatingForm({
           {overall === null ? "–" : formatScore(overall, 2)}
         </span>
       </div>
+
+      <OrderFields
+        key={kind}
+        shopId={shopId}
+        kind={kind}
+        value={order}
+        onChange={setOrder}
+        preset={preset}
+        hasShopPreset={presets.some((p) => p.kind === kind && p.shopId === shopId)}
+      />
 
       <div className="grid grid-cols-2 gap-3">
         <div>
