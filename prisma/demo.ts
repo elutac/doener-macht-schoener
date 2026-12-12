@@ -4,6 +4,7 @@
  * Refuses to run if shops already exist (never touches real data).
  */
 import { PrismaClient } from "@prisma/client";
+import { computeOverall } from "../src/lib/scoring";
 
 const prisma = new PrismaClient();
 
@@ -91,11 +92,11 @@ async function main() {
           const s = {
             geschmack: clampHalf(q + bias + (rnd() - 0.5)),
             preisLeistung: clampHalf(q + bias + (rnd() - 0.4) * 1.5),
-            freundlichkeit: clampHalf(q + (rnd() - 0.5) * 2),
+            service: clampHalf(q + (rnd() - 0.5) * 2),
             ambiente: clampHalf(q - 0.6 + (rnd() - 0.5) * 2),
             lage: clampHalf(3.5 + (rnd() - 0.5) * 2.5),
           };
-          const overall = Math.round(((s.geschmack + s.preisLeistung + s.freundlichkeit + s.ambiente + s.lage) / 5) * 100) / 100;
+          const overall = computeOverall(s);
           const visitedAt = new Date(Date.now() - Math.floor(rnd() * 240) * 86400000);
           await prisma.rating.create({
             data: {

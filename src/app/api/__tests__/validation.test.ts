@@ -49,7 +49,7 @@ describe("POST /api/ratings", () => {
     kind: "normal",
     geschmack: 5,
     preisLeistung: 4.5,
-    freundlichkeit: 4,
+    service: 4,
     ambiente: 3.5,
     lage: 3,
     priceEuro: 7.5,
@@ -67,10 +67,18 @@ describe("POST /api/ratings", () => {
     const res = await postRating(req(valid));
     expect(res.status).toBe(201);
     const { rating } = await res.json();
-    expect(rating).toMatchObject({ shopId: "s1", userId: "u1", kind: "normal", overall: 4, priceEuro: 7.5, comment: "lecker" });
+    expect(rating).toMatchObject({ shopId: "s1", userId: "u1", kind: "normal", overall: 4.4, priceEuro: 7.5, comment: "lecker" });
     expect(prisma.rating.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { shopId_userId_kind: { shopId: "s1", userId: "u1", kind: "normal" } } })
     );
+  });
+
+  it("still accepts the old key freundlichkeit for service", async () => {
+    const { service, ...rest } = valid;
+    const res = await postRating(req({ ...rest, freundlichkeit: service }));
+    expect(res.status).toBe(201);
+    const { rating } = await res.json();
+    expect(rating).toMatchObject({ service: 4, overall: 4.4 });
   });
 
   it("treats an invalid JSON body as empty", async () => {

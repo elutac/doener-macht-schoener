@@ -16,24 +16,43 @@ import {
 const scores = (v: Partial<CategoryScores> = {}): CategoryScores => ({
   geschmack: 3,
   preisLeistung: 3,
-  freundlichkeit: 3,
+  service: 3,
   ambiente: 3,
   lage: 3,
   ...v,
 });
 
 describe("computeOverall", () => {
-  it("averages all five categories", () => {
-    expect(CATEGORIES).toHaveLength(5);
+  it("weights Geschmack 40 %, Preis-Leistung 30 %, the rest 10 % each", () => {
+    expect(CATEGORIES.map((c) => [c.key, c.weight])).toEqual([
+      ["geschmack", 0.4],
+      ["preisLeistung", 0.3],
+      ["service", 0.1],
+      ["ambiente", 0.1],
+      ["lage", 0.1],
+    ]);
+    expect(CATEGORIES.reduce((a, c) => a + c.weight, 0)).toBeCloseTo(1);
     expect(computeOverall(scores())).toBe(3);
-    expect(computeOverall(scores({ geschmack: 5, lage: 1 }))).toBe(3);
   });
 
-  it("rounds to two decimals", () => {
-    // (5 + 4.5 + 4 + 3.5 + 0.5) / 5 = 3.5
-    expect(computeOverall({ geschmack: 5, preisLeistung: 4.5, freundlichkeit: 4, ambiente: 3.5, lage: 0.5 })).toBe(3.5);
-    // (5 + 5 + 5 + 5 + 4.5) / 5 = 4.9
-    expect(computeOverall(scores({ geschmack: 5, preisLeistung: 5, freundlichkeit: 5, ambiente: 5, lage: 4.5 }))).toBe(4.9);
+  it("lets taste count more than value, and both more than the rest", () => {
+    const tasty = computeOverall(scores({ geschmack: 5 }));
+    const cheap = computeOverall(scores({ preisLeistung: 5 }));
+    const pretty = computeOverall(scores({ ambiente: 5 }));
+    expect(tasty).toBe(3.8);
+    expect(cheap).toBe(3.6);
+    expect(pretty).toBe(3.2);
+    // A pretty shop with a mediocre döner no longer beats a plain one with a great döner.
+    expect(computeOverall(scores({ geschmack: 2, service: 5, ambiente: 5, lage: 5 }))).toBeLessThan(
+      computeOverall(scores({ geschmack: 5, service: 2, ambiente: 2, lage: 2 }))
+    );
+  });
+
+  it("rounds to two decimals without float noise", () => {
+    // 2 + 1.35 + 0.4 + 0.35 + 0.05 = 4.15
+    expect(computeOverall({ geschmack: 5, preisLeistung: 4.5, service: 4, ambiente: 3.5, lage: 0.5 })).toBe(4.15);
+    expect(computeOverall({ geschmack: 0.5, preisLeistung: 0.5, service: 0.5, ambiente: 0.5, lage: 0.5 })).toBe(0.5);
+    expect(computeOverall(scores({ geschmack: 5, preisLeistung: 5, service: 5, ambiente: 5, lage: 4.5 }))).toBe(4.95);
   });
 });
 
