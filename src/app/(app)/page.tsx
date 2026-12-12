@@ -152,7 +152,7 @@ export default async function HomePage() {
         </section>
         <WhereToday
           options={shops.map((s) => ({
-            id: s.id, name: s.name, score: s.overall, citySlug: s.citySlug, cityName: s.cityName,
+            id: s.id, name: s.name, address: s.address, score: s.overall, citySlug: s.citySlug, cityName: s.cityName,
             lat: s.lat, lng: s.lng,
             boroughSlug: s.boroughSlug, boroughName: s.boroughName,
             districtSlug: s.districtSlug, districtName: s.districtName,

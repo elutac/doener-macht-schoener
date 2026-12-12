@@ -21,7 +21,7 @@ function shop(
   score: number | null = 4
 ): DiceOption {
   return {
-    id, name: id, place: citySlug, score, ...pos,
+    id, name: id, address: "", place: citySlug, score, ...pos,
     citySlug, cityName: cap(citySlug)!,
     boroughSlug, boroughName: cap(boroughSlug),
     districtSlug, districtName: cap(districtSlug),

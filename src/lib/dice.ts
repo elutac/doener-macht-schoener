@@ -4,6 +4,7 @@ import { distanceKm, type LatLng } from "@/lib/geo";
 export interface DiceOption {
   id: string;
   name: string;
+  address: string;
   place: string;
   score: number | null;
   lat: number;
