@@ -123,6 +123,22 @@ docker compose up -d
 Backup ist ein Kopieren der Volumes (`docker run --rm -v doener-db:/data …`) oder
 einfach der `/var/lib/docker/volumes/…`-Verzeichnisse.
 
+### Healthcheck
+
+`GET /api/health` (ohne Login) prüft, ob die App läuft und die SQLite-DB antwortet:
+
+- `200` → `{"status":"ok","checks":{"database":"ok"},…}`
+- `503` → `{"status":"error","checks":{"database":"error"},…}`
+
+Die Antwort enthält nur diese Statuswerte, Uptime und Zeitstempel, keine Fehlertexte
+oder Daten. Das Image hat einen Docker-`HEALTHCHECK` darauf (`docker ps` zeigt
+`healthy`/`unhealthy`).
+
+In Coolify unter *Healthcheck*: Pfad `/api/health`, Host `127.0.0.1` (nicht
+`localhost`, das kann im Container auf IPv6 `::1` zeigen, Next lauscht aber nur auf
+IPv4), Port `3000`, erwarteter Status `200`. Für Alarme von außen kannst du
+`https://<domain>/api/health` in einem Uptime-Monitor (z. B. Uptime Kuma) eintragen.
+
 ### Reverse Proxy (optional, empfohlen)
 
 Für HTTPS einen Reverse Proxy (Caddy / nginx / Traefik) vor Port `3000` setzen und

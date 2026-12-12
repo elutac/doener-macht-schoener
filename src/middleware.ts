@@ -10,7 +10,8 @@ import { jwtVerify } from "jose";
 const COOKIE_NAME = "doener_session";
 
 const AUTH_ONLY_PAGES = [/^\/account\/?$/, /^\/shops\/new\/?$/, /^\/shops\/discover\/?$/, /^\/shops\/[^/]+\/edit\/?$/];
-const PUBLIC_API = [/^\/api\/auth\/(login|logout|invite)$/];
+// /api/health is polled by Coolify/Docker and uptime monitors without a session.
+const PUBLIC_API = [/^\/api\/auth\/(login|logout|invite)$/, /^\/api\/health$/];
 const PUBLIC_API_GET = [
   /^\/api\/shops(\/[^/]+)?$/,
   /^\/api\/cities$/,
