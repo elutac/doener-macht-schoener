@@ -17,6 +17,9 @@ export async function GET(
         "Content-Type": MIME[ext] ?? "application/octet-stream",
         // Filenames are random UUIDs and never reused → cache forever.
         "Cache-Control": "private, max-age=31536000, immutable",
+        // Never let a browser reinterpret an upload as HTML/script.
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
       },
     });
   } catch {
