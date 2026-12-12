@@ -8,6 +8,8 @@ interface StarRatingProps {
   readOnly?: boolean;
   size?: number;
   label?: string;
+  /** Called with the star value under the pointer, or null when it leaves. */
+  onHoverChange?: (value: number | null) => void;
 }
 
 const GOLD = "#f2a93b";
@@ -24,8 +26,13 @@ export default function StarRating({
   readOnly = !onChange,
   size = 24,
   label,
+  onHoverChange,
 }: StarRatingProps) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setHoverState] = useState<number | null>(null);
+  const setHover = (v: number | null) => {
+    setHoverState(v);
+    onHoverChange?.(v);
+  };
   const uid = useId();
   const shown = hover ?? value;
   const interactive = !readOnly && !!onChange;
@@ -65,12 +72,18 @@ export default function StarRating({
                 <span
                   className="absolute inset-y-0 left-0 z-10 w-1/2"
                   onMouseEnter={() => setHover(star - 0.5)}
-                  onClick={() => onChange!(star - 0.5)}
+                  onClick={() => {
+                    onChange!(star - 0.5);
+                    setHover(null);
+                  }}
                 />
                 <span
                   className="absolute inset-y-0 right-0 z-10 w-1/2"
                   onMouseEnter={() => setHover(star)}
-                  onClick={() => onChange!(star)}
+                  onClick={() => {
+                    onChange!(star);
+                    setHover(null);
+                  }}
                 />
               </>
             )}

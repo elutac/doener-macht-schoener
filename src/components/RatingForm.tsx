@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import StarInfo from "@/components/StarInfo";
 import StarRating from "@/components/StarRating";
 import { photoUrl } from "@/lib/photos";
 import {
@@ -12,9 +13,11 @@ import {
   KINDS,
   scoreColor,
   scoreLabel,
+  type CategoryKey,
   type CategoryScores,
   type Kind,
 } from "@/lib/scoring";
+import { starDescription } from "@/lib/starDescriptions";
 
 export interface ExistingRating extends CategoryScores {
   id: string;
@@ -55,6 +58,8 @@ export default function RatingForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [removingPhoto, setRemovingPhoto] = useState<string | null>(null);
+  // Star value under the pointer per category, to preview its description.
+  const [hovered, setHovered] = useState<Partial<Record<CategoryKey, number>>>({});
 
   // "Bearbeiten" on one of the user's rating cards → switch to that kind.
   useEffect(() => {
@@ -179,29 +184,57 @@ export default function RatingForm({
       </div>
 
       <div className="space-y-1">
-        {CATEGORIES.map((c) => (
-          <div key={c.key} className="-mx-2 flex items-center justify-between gap-2 rounded-xl px-2 py-2 hover:bg-raised/60">
-            <span className="min-w-0 text-sm text-ink/80">
-              <span className="whitespace-nowrap">
-                <span className="mr-1.5">{c.emoji}</span>
-                {c.label}
-                <span className="ml-1.5 text-[11px] tabular-nums text-ink/40">{Math.round(c.weight * 100)} %</span>
-              </span>
-              {c.hint && <span className="block pl-6 text-[11px] leading-tight text-ink/45">{c.hint}</span>}
-            </span>
-            <div className="flex items-center gap-2">
-              <StarRating
-                value={scores[c.key]}
-                onChange={(val) => setScores((s) => ({ ...s, [c.key]: val }))}
-                size={24}
-                label={c.label}
-              />
-              <span className="w-7 text-right text-sm font-semibold tabular-nums text-ink/60">
-                {scores[c.key] > 0 ? formatScore(scores[c.key]) : "–"}
-              </span>
+        {CATEGORIES.map((c) => {
+          const shown = hovered[c.key] ?? scores[c.key];
+          const description = starDescription(c.key, shown);
+          return (
+            <div key={c.key} className="relative -mx-2 rounded-xl px-2 py-2 hover:bg-raised/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 text-sm text-ink/80">
+                  <span className="whitespace-nowrap">
+                    <span className="mr-1.5">{c.emoji}</span>
+                    {c.label}
+                    <span className="ml-1.5">
+                      <StarInfo category={c.key} label={c.label} value={scores[c.key]} />
+                    </span>
+                  </span>{" "}
+                  <span className="inline-block whitespace-nowrap pl-6 text-[11px] tabular-nums text-ink/40 sm:ml-0.5 sm:pl-0">
+                    {Math.round(c.weight * 100)} %
+                  </span>
+                  {c.hint && <span className="block pl-6 text-[11px] leading-tight text-ink/45">{c.hint}</span>}
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <StarRating
+                    value={scores[c.key]}
+                    onChange={(val) => setScores((s) => ({ ...s, [c.key]: val }))}
+                    onHoverChange={(val) =>
+                      setHovered((h) => {
+                        const next = { ...h };
+                        if (val === null) delete next[c.key];
+                        else next[c.key] = val;
+                        return next;
+                      })
+                    }
+                    size={24}
+                    label={c.label}
+                  />
+                  <span className="w-7 text-right text-sm font-semibold tabular-nums text-ink/60">
+                    {shown > 0 ? formatScore(shown) : "–"}
+                  </span>
+                </div>
+              </div>
+              {description && (
+                <p
+                  className={`mt-0.5 pl-6 text-[12px] leading-tight transition-colors ${
+                    hovered[c.key] != null ? "text-gold/80" : "text-ink/55"
+                  }`}
+                >
+                  {description}
+                </p>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div
