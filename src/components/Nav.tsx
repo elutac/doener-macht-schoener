@@ -92,12 +92,17 @@ export default function Nav({ userName }: { userName: string | null }) {
                 <Link href="/shops/new" className="btn-primary hidden sm:inline-flex">
                   <Plus size={16} /> Laden
                 </Link>
-                <div className="hidden items-center gap-2 border-l border-line pl-3 sm:flex">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-raised text-xs font-bold text-gold">
+                <Link
+                  href="/account"
+                  className="flex items-center gap-2 rounded-xl px-1 sm:border-l sm:border-line sm:pl-3 hover:text-gold"
+                  aria-label="Konto"
+                  title="Konto & Einladungen"
+                >
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full bg-raised text-xs font-bold text-gold ${pathname === "/account" ? "ring-1 ring-gold" : ""}`}>
                     {userName.slice(0, 1)}
                   </span>
                   <span className="hidden text-sm text-ink/70 md:inline">{userName}</span>
-                </div>
+                </Link>
                 <button onClick={logout} className="btn-ghost h-10 w-10 p-0" aria-label="Abmelden" title="Abmelden">
                   <LogOut size={18} />
                 </button>

@@ -66,7 +66,7 @@ async function main() {
     return;
   }
   const users = await prisma.user.findMany();
-  if (users.length === 0) throw new Error("Erst `npm run seed` ausführen.");
+  if (users.length === 0) throw new Error("Erst einen Nutzer anlegen: npm run users -- create --name … --email …");
 
   for (const [cityName, c] of Object.entries(DATA)) {
     const city = await prisma.city.upsert({

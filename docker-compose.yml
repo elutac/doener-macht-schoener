@@ -10,11 +10,6 @@ services:
       DATABASE_URL: "file:/data/doener.db"
       # REQUIRED in prod — generate with: openssl rand -base64 32
       AUTH_SECRET: "${AUTH_SECRET:?set AUTH_SECRET in your .env}"
-      # Seed credentials (used only on first boot to create the two users).
-      ELIAS_EMAIL: "${ELIAS_EMAIL:-elias@doener.local}"
-      ELIAS_PASSWORD: "${ELIAS_PASSWORD:?set ELIAS_PASSWORD in your .env}"
-      JOHANNA_EMAIL: "${JOHANNA_EMAIL:-johanna@doener.local}"
-      JOHANNA_PASSWORD: "${JOHANNA_PASSWORD:?set JOHANNA_PASSWORD in your .env}"
     volumes:
       - doener-db:/data
       # Photos now live on doener-db under /data/uploads. The old uploads volume is
