@@ -10,7 +10,7 @@ import { formatEuro, scoreFor, scoreLabel, type KindFilter } from "@/lib/scoring
 import MiniMap from "@/components/MiniMap";
 import ShopCard from "@/components/ShopCard";
 import { KindTabs, ShopRanking } from "@/components/Rankings";
-import { RenameDelete } from "@/components/PlaceAdmin";
+import { BoroughField, RenameDelete } from "@/components/PlaceAdmin";
 import { CategoryBars, EmptyState, PageHeader, ScoreRing, SectionTitle } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,10 @@ export default async function DistrictPage({
   const user = await getCurrentUser();
   const city = await prisma.city.findUnique({ where: { slug } });
   if (!city) notFound();
-  const district = await prisma.district.findUnique({ where: { cityId_slug: { cityId: city.id, slug: dslug } } });
+  const district = await prisma.district.findUnique({
+    where: { cityId_slug: { cityId: city.id, slug: dslug } },
+    include: { borough: true },
+  });
   if (!district) notFound();
 
   const cityShops = await getShopAggregates({ cityId: city.id });
@@ -55,7 +58,7 @@ export default async function DistrictPage({
         crumbs={[{ href: "/cities", label: "Städte" }, { href: `/cities/${slug}`, label: city.name }]}
         eyebrow={rank ? `#${rank} von ${allDistricts.filter((g) => g.score !== null).length} Stadtteilen in ${city.name}` : `Stadtteil in ${city.name}`}
         title={district.name}
-        subtitle={`${shops.length} Läden · ${scoreLabel(me?.score ?? null)}`}
+        subtitle={`${district.borough ? `Stadtbezirk ${district.borough.name} · ` : ""}${shops.length} Läden · ${scoreLabel(me?.score ?? null)}`}
         actions={
           user && <>
             <Link href={`/shops/new?city=${slug}&district=${dslug}`} className="btn-primary"><Plus size={16} /> Laden hier</Link>
@@ -70,6 +73,7 @@ export default async function DistrictPage({
           </>
         }
       />
+      {user && <BoroughField districtId={district.id} borough={district.borough?.name ?? null} />}
 
       {shops.length === 0 ? (
         <EmptyState

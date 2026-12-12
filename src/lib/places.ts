@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { cleanName, slugify } from "@/lib/slug";
+import { reverseGeocode } from "@/lib/geocode";
 
 /** Find a city by (case-insensitive) slug or create it. */
 export async function findOrCreateCity(
@@ -65,5 +66,53 @@ export async function resolvePlace(input: {
     const d = await prisma.district.findUnique({ where: { id: input.districtId } });
     districtId = d && d.cityId === cityId ? d.id : null;
   }
+  // New districts learn their Stadtbezirk from the shop's position (best effort).
+  if (districtId && typeof input.lat === "number" && typeof input.lng === "number") {
+    await detectDistrictBorough(districtId, { lat: input.lat, lng: input.lng }).catch(() => null);
+  }
   return { cityId, districtId };
+}
+
+/** Find a Stadtbezirk within a city by slug or create it. */
+export async function findOrCreateBorough(cityId: string, rawName: string) {
+  const name = cleanName(rawName);
+  if (!name) return null;
+  const slug = slugify(name);
+  return prisma.borough.upsert({
+    where: { cityId_slug: { cityId, slug } },
+    update: {},
+    create: { cityId, name, slug },
+  });
+}
+
+/** Put a district into a Stadtbezirk (by name). An empty name removes it from its Stadtbezirk. */
+export async function setDistrictBorough(districtId: string, boroughName: string) {
+  const district = await prisma.district.findUnique({ where: { id: districtId } });
+  if (!district) return null;
+  const borough = boroughName.trim() ? await findOrCreateBorough(district.cityId, boroughName) : null;
+  return prisma.district.update({
+    where: { id: districtId },
+    data: { boroughId: borough?.id ?? null },
+    include: { borough: true },
+  });
+}
+
+/**
+ * Look up the Stadtbezirk of a district via reverse geocoding one of its shops
+ * (or the given position) and store it. Leaves districts that already have one alone.
+ * Returns the district's Stadtbezirk name, or null if none could be found.
+ */
+export async function detectDistrictBorough(
+  districtId: string,
+  at?: { lat: number; lng: number }
+): Promise<string | null> {
+  const district = await prisma.district.findUnique({ where: { id: districtId }, include: { borough: true } });
+  if (!district) return null;
+  if (district.borough) return district.borough.name;
+  const pos = at ?? (await prisma.shop.findFirst({ where: { districtId }, select: { lat: true, lng: true } }));
+  if (!pos) return null;
+  const rev = await reverseGeocode(pos.lat, pos.lng).catch(() => null);
+  if (!rev?.borough || slugify(rev.borough) === district.slug) return null;
+  await setDistrictBorough(districtId, rev.borough);
+  return rev.borough;
 }

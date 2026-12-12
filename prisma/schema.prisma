@@ -31,8 +31,23 @@ model City {
   lng       Float?
   createdAt DateTime @default(now())
 
+  boroughs  Borough[]
   districts District[]
   shops     Shop[]
+}
+
+/// Stadtbezirk: groups several districts (Stadtteile) of a city, e.g. Dresden-Neustadt.
+model Borough {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String
+  cityId    String
+  createdAt DateTime @default(now())
+
+  city      City       @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  districts District[]
+
+  @@unique([cityId, slug])
 }
 
 model District {
@@ -40,12 +55,15 @@ model District {
   name      String
   slug      String
   cityId    String
+  boroughId String?
   createdAt DateTime @default(now())
 
-  city  City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
-  shops Shop[]
+  city    City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  borough Borough? @relation(fields: [boroughId], references: [id], onDelete: SetNull)
+  shops   Shop[]
 
   @@unique([cityId, slug])
+  @@index([boroughId])
 }
 
 model Shop {

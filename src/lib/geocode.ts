@@ -8,6 +8,8 @@ export interface GeocodeResult {
   lng: number;
   city?: string;
   district?: string;
+  /** Stadtbezirk, the level above the district (e.g. "Neustadt" in Dresden). */
+  borough?: string;
   postcode?: string;
 }
 
@@ -38,12 +40,13 @@ interface NominatimItem {
   address?: Record<string, string>;
 }
 
-function toResult(d: NominatimItem): GeocodeResult {
+export function toResult(d: NominatimItem): GeocodeResult {
   const a = d.address ?? {};
   const street = [a.road ?? a.pedestrian ?? a.square, a.house_number].filter(Boolean).join(" ");
   const city = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county;
   // Nominatim names districts differently per country / city size.
   const district = a.suburb ?? a.city_district ?? a.borough ?? a.quarter ?? a.neighbourhood;
+  const borough = a.city_district ?? a.borough;
   return {
     displayName: d.display_name,
     shortAddress: [street, a.postcode && city ? `${a.postcode} ${city}` : city]
@@ -53,6 +56,7 @@ function toResult(d: NominatimItem): GeocodeResult {
     lng: parseFloat(d.lon),
     city,
     district: district && district !== city ? district : undefined,
+    borough: borough && borough !== city && borough !== district ? borough : undefined,
     postcode: a.postcode,
   };
 }
