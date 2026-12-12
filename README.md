@@ -18,7 +18,7 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 🗺️ **Karte** mit MapLibre GL + OpenFreeMap-Vektorkacheln (kostenlos, ohne API-Key), eigener dunkler Stil, Filter nach Stadt, Art und Mindestscore
 - 📊 **Statistik**: Radar Normal vs. Veggie, Bewerter-Vergleich, Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten
 - 🎲 **„Wohin heute?“** — Zufallsauswahl, gewichtet nach Score
-- 📷 **Fotos** (mehrere pro Upload), Galerie mit Vollbild & Löschen
+- 📷 **Fotos** (mehrere pro Upload), Galerie mit Vollbild, Bildunterschriften bearbeiten & Löschen; beim Löschen von Bewertung oder Laden werden die Bilddateien mit entfernt
 - 📱 **Mobile-first**: Tab-Leiste unten, „In der Nähe“-Sortierung, Standort-Button auf Karten, Laden direkt per GPS anlegen, Wischgesten in der Fotogalerie, als App installierbar (Homescreen)
 - 🐳 **Docker**-ready für Self-Hosting auf einem VPS
 
@@ -147,8 +147,12 @@ npm run build      # prisma generate && next build
 npm run seed       # Nutzer seeden (idempotent)
 npm run seed:demo  # Demo-Daten (nur wenn noch keine Läden existieren)
 npx prisma studio  # DB im Browser inspizieren
-npx tsc --noEmit   # Typecheck
+npm run typecheck  # Typecheck
+npm run lint       # ESLint
+npm test           # Vitest (Scoring & API-Validierung)
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) führt bei jedem Push auf `main` und bei Pull Requests Typecheck, Lint, Tests und Build aus.
 
 ## Hinweise zum Update (Städte & Stadtteile)
 

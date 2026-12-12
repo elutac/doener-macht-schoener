@@ -25,6 +25,14 @@ export async function POST(req: NextRequest) {
   if (typeof shopId !== "string" || !(await prisma.shop.findUnique({ where: { id: shopId } }))) {
     return NextResponse.json({ error: "Laden nicht gefunden" }, { status: 400 });
   }
+  // A photo may only be attached to the uploader's own rating of this shop.
+  const rid = typeof ratingId === "string" && ratingId ? ratingId : null;
+  if (rid) {
+    const rating = await prisma.rating.findUnique({ where: { id: rid } });
+    if (!rating || rating.shopId !== shopId || rating.userId !== user.id) {
+      return NextResponse.json({ error: "Bewertung nicht gefunden" }, { status: 400 });
+    }
+  }
   const uploads: { data: Buffer; ext: string }[] = [];
   for (const file of files) {
     if (!EXT_BY_MIME[file.type]) {
@@ -54,7 +62,7 @@ export async function POST(req: NextRequest) {
         data: {
           filename,
           shopId,
-          ratingId: typeof ratingId === "string" && ratingId ? ratingId : null,
+          ratingId: rid,
           caption: typeof caption === "string" && caption ? caption : null,
         },
       })
