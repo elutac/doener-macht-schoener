@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Dices, Loader2, LocateFixed, Map as MapIcon, MapPin } from "lucide-react";
+import { Dices, ExternalLink, Loader2, LocateFixed, Map as MapIcon, MapPin } from "lucide-react";
 import { formatScore } from "@/lib/scoring";
+import { googleMapsUrl } from "@/lib/googleMaps";
 import { distanceKm, formatDistance, getPosition, type LatLng } from "@/lib/geo";
 import {
   RADIUS_STEPS_KM,
@@ -191,6 +192,12 @@ export default function WhereToday({ options }: { options: DiceOption[] }) {
           </Link>
         ) : (
           <div className="flex min-h-[68px] items-center rounded-xl border border-dashed border-line px-3 text-sm text-ink/50">{hint}</div>
+        )}
+        {pick && (
+          <a href={googleMapsUrl(pick)} target="_blank" rel="noreferrer"
+            className={`mt-1.5 flex w-fit items-center gap-1 ml-auto text-xs text-ink/50 hover:text-gold ${rolling ? "invisible" : ""}`}>
+            <ExternalLink size={11} /> In Google Maps öffnen
+          </a>
         )}
       </div>
 

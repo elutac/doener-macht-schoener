@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clock, Globe, Navigation, Pencil, Phone, Trophy } from "lucide-react";
+import { CalendarDays, Clock, ExternalLink, Globe, Navigation, Pencil, Phone, Trophy } from "lucide-react";
 import { prettyOpeningHours } from "@/lib/hours";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
@@ -16,6 +16,7 @@ import {
   type Kind,
 } from "@/lib/scoring";
 import { photoUrl } from "@/lib/photos";
+import { googleMapsUrl } from "@/lib/googleMaps";
 import { distanceKm, formatDistance } from "@/lib/geo";
 import { CHART, userColor } from "@/lib/chartTheme";
 import StarRating from "@/components/StarRating";
@@ -189,6 +190,9 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
               {user && <a href="#bewerten" className="btn-primary">⭐ Bewerten</a>}
               <a href={mapsUrl} target="_blank" rel="noreferrer" className="btn">
                 <Navigation size={15} /> Route
+              </a>
+              <a href={googleMapsUrl(shop)} target="_blank" rel="noreferrer" className="btn">
+                <ExternalLink size={15} /> Google Maps
               </a>
               {user && (
                 <>
