@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getShopAggregates } from "@/lib/shops";
+import { getRaterFilter } from "@/lib/raterFilter";
+import { ratingWhere } from "@/lib/raterSelection";
 import { cityStats, rankGroups, rankShops } from "@/lib/stats";
 import { average, CATEGORIES, formatEuro, formatScore, type CategoryKey } from "@/lib/scoring";
 import { CHART, chartUserColors, MAX_CHART_RATERS, userColor } from "@/lib/chartTheme";
@@ -14,10 +16,11 @@ export const metadata: Metadata = { title: "Statistik" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ city?: string }> }) {
   const { city: citySlug } = await searchParams;
-  const [allShops, allRatings, users] = await Promise.all([
-    getShopAggregates(),
-    prisma.rating.findMany({ include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { slug: true } } } } } }),
-    prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { name: true } }),
+  const raters = await getRaterFilter();
+  const users = raters.users;
+  const [allShops, allRatings] = await Promise.all([
+    getShopAggregates(undefined, raters.ids),
+    prisma.rating.findMany({ where: ratingWhere(raters.ids), include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { slug: true } } } } } }),
   ]);
   const cityList = [...new Map(allShops.map((s) => [s.citySlug, s.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const shops = citySlug ? allShops.filter((s) => s.citySlug === citySlug) : allShops;

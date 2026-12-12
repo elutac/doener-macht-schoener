@@ -4,6 +4,7 @@ import { MapPin, Store } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
+import { getRaterFilter } from "@/lib/raterFilter";
 import { cityStats, rankGroups } from "@/lib/stats";
 import { formatScore, scoreLabel } from "@/lib/scoring";
 import { EmptyState, KindChips, PageHeader, ScoreRing } from "@/components/ui";
@@ -14,9 +15,10 @@ export const metadata: Metadata = { title: "Städte" };
 
 export default async function CitiesPage() {
   const user = await getCurrentUser();
+  const raters = await getRaterFilter();
   const [cities, shops] = await Promise.all([
     prisma.city.findMany({ include: { _count: { select: { districts: true } } }, orderBy: { name: "asc" } }),
-    getShopAggregates(),
+    getShopAggregates(undefined, raters.ids),
   ]);
   const stats = new Map(cityStats(shops).map((g) => [g.key, g]));
   // Ranked cities first, then empty ones alphabetically.

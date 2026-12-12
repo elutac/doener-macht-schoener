@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Sparkles } from "lucide-react";
 import { getShopAggregates } from "@/lib/shops";
+import { getRaterFilter } from "@/lib/raterFilter";
 import { getCurrentUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import ShopBrowser from "./ShopBrowser";
@@ -15,7 +16,8 @@ export default async function ShopsPage({
   searchParams: Promise<{ city?: string; district?: string }>;
 }) {
   const sp = await searchParams;
-  const [shops, user] = await Promise.all([getShopAggregates(), getCurrentUser()]);
+  const raters = await getRaterFilter();
+  const [shops, user] = await Promise.all([getShopAggregates(undefined, raters.ids), getCurrentUser()]);
   const rated = shops.filter((s) => s.ratingCount > 0).length;
   return (
     <div>

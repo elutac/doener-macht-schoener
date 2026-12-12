@@ -6,6 +6,8 @@ import { prettyOpeningHours } from "@/lib/hours";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
+import { getRaterFilter } from "@/lib/raterFilter";
+import { ratingWhere } from "@/lib/raterSelection";
 import { rankOf } from "@/lib/stats";
 import {
   CATEGORIES,
@@ -40,6 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function ShopDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
+  const raters = await getRaterFilter();
 
   const shop = await prisma.shop.findUnique({
     where: { id },
@@ -47,6 +50,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
       city: true,
       district: true,
       ratings: {
+        where: ratingWhere(raters.ids),
         include: { user: { select: { name: true } }, photos: true },
         orderBy: { visitedAt: "desc" },
       },
@@ -55,7 +59,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
   });
   if (!shop) notFound();
 
-  const all = await getShopAggregates();
+  const all = await getShopAggregates(undefined, raters.ids);
   const agg = all.find((s) => s.id === id)!;
   const cityShops = all.filter((s) => s.cityId === shop.cityId);
   const districtShops = shop.districtId ? all.filter((s) => s.districtId === shop.districtId) : [];
@@ -98,7 +102,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
     agg.overallNormal !== null && { key: "normal", name: "Normal 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
     agg.overallVeggie !== null && { key: "veggie", name: "Veggie 🥬", color: CHART.veggie, values: catAvg((r) => r.kind === "veggie") },
   ].filter(Boolean) as Array<{ key: string; name: string; color: string; values: Record<string, number | null> }>;
-  const allRaters = (await prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { name: true } })).map((u) => u.name);
+  const allRaters = raters.users.map((u) => u.name);
   const chartRaters = topRaters(raterNames, (n) => shop.ratings.filter((r) => r.user.name === n).length, MAX_CHART_RATERS);
   const chartColors = chartUserColors(chartRaters, allRaters);
 

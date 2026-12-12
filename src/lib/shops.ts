@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { average, CATEGORIES, type CategoryKey } from "@/lib/scoring";
+import { ratingWhere } from "@/lib/raterSelection";
 
 export interface ShopAggregate {
   id: string;
@@ -90,13 +91,17 @@ export function aggregateShop(shop: ShopWithRelations): ShopAggregate {
   };
 }
 
-export async function getShopAggregates(where?: {
-  cityId?: string;
-  districtId?: string;
-}): Promise<ShopAggregate[]> {
+export async function getShopAggregates(
+  where?: {
+    cityId?: string;
+    districtId?: string;
+  },
+  /** Only count ratings by these users (null/undefined = everyone). */
+  raterIds?: string[] | null
+): Promise<ShopAggregate[]> {
   const shops = await prisma.shop.findMany({
     where,
-    include: shopInclude,
+    include: raterIds ? { ...shopInclude, ratings: { ...shopInclude.ratings, where: ratingWhere(raterIds) } } : shopInclude,
     orderBy: { createdAt: "desc" },
   });
   return shops.map(aggregateShop);
