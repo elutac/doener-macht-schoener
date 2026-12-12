@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { unlink } from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { resolvePlace } from "@/lib/places";
-import { UPLOAD_DIR } from "@/lib/uploads";
+import { removeUploads } from "@/lib/uploads";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -65,11 +63,16 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const photos = await prisma.photo.findMany({ where: { shopId: id } });
-  await prisma.shop.delete({ where: { id } });
-  // Best effort: remove the image files too.
-  await Promise.all(
-    photos.map((p) => unlink(path.join(UPLOAD_DIR, p.filename)).catch(() => {}))
-  );
+  if (!(await prisma.shop.findUnique({ where: { id } }))) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  // Ratings and photos cascade in the DB; collect filenames inside the same
+  // transaction so a photo uploaded meanwhile can't leave an orphaned file.
+  const photos = await prisma.$transaction(async (tx) => {
+    const ps = await tx.photo.findMany({ where: { shopId: id }, select: { filename: true } });
+    await tx.shop.delete({ where: { id } });
+    return ps;
+  });
+  await removeUploads(photos.map((p) => p.filename));
   return NextResponse.json({ ok: true });
 }

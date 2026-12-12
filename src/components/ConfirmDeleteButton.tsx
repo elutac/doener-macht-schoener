@@ -9,11 +9,13 @@ export default function ConfirmDeleteButton({
   confirmText,
   redirectTo,
   label,
+  small,
 }: {
   url: string;
   confirmText: string;
   redirectTo?: string;
   label?: string;
+  small?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -32,8 +34,11 @@ export default function ConfirmDeleteButton({
   }
 
   return (
-    <button onClick={del} disabled={busy} className="btn-danger" title={label ?? "Löschen"}>
-      {busy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+    <button onClick={del} disabled={busy} className={small ? "btn-danger px-2 py-1.5" : "btn-danger"}
+      title={label ?? "Löschen"}
+      aria-label={label ?? "Löschen"}
+    >
+      {busy ? <Loader2 size={small ? 14 : 16} className="animate-spin" /> : <Trash2 size={small ? 14 : 16} />}
       {label && <span className="hidden sm:inline">{label}</span>}
     </button>
   );
