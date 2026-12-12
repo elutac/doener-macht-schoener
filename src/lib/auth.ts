@@ -21,11 +21,21 @@ export interface SessionUser {
   role: string;
 }
 
+/** Exact match first, then case-insensitive (older accounts may have mixed-case emails). */
+export async function findUserByEmail(email: string) {
+  const trimmed = email.trim();
+  const exact = await prisma.user.findUnique({ where: { email: trimmed } });
+  if (exact) return exact;
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "User" WHERE lower(email) = ${trimmed.toLowerCase()} LIMIT 1`;
+  return rows[0] ? prisma.user.findUnique({ where: { id: rows[0].id } }) : null;
+}
+
 export async function verifyCredentials(
   email: string,
   password: string
 ): Promise<SessionUser | null> {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findUserByEmail(email);
   if (!user) return null;
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) return null;

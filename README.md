@@ -8,7 +8,8 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 ## Features
 
 - 🌍 **Öffentliche Ansicht** — Rankings, Läden, Städte, Karte und Statistik sind ohne Login lesbar
-- 🔐 **Login** für Elias & Johanna zum Anlegen, Bewerten, Fotografieren und Verwalten (Session per httpOnly-Cookie, Login-Bremse gegen Passwort-Raten)
+- 🔐 **Login** zum Anlegen, Bewerten, Fotografieren und Verwalten (Session per httpOnly-Cookie, Login-Bremse gegen Passwort-Raten)
+- ✉️ **Einladungslinks** statt offener Registrierung: Unter `/account` erstellt man einen einmaligen Link (7 Tage gültig), dort lässt sich auch das eigene Passwort ändern
 - ⭐ **Bewerten** in 5 Kategorien mit halben Sternen (1–5), Gesamt = Mittelwert
 - 🥩🥬 **Normal/Veggie** pro Bewertung — jede Person kann pro Laden je eine Normal- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
 - 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen
@@ -35,9 +36,9 @@ cp .env.example .env
 #   AUTH_SECRET setzen (optional lokal, PFLICHT in prod):
 #   openssl rand -base64 32
 
-# 3. Datenbank migrieren + Nutzer seeden
+# 3. Datenbank migrieren + ersten Nutzer anlegen (fragt nach dem Passwort)
 npx prisma migrate dev
-npm run seed
+npm run users -- create --name Elias --email elias@example.com
 
 # optional: Demo-Daten (3 Städte, 14 fiktive Läden) – nur in leerer DB
 npm run seed:demo
@@ -46,14 +47,19 @@ npm run seed:demo
 npm run dev
 ```
 
-App läuft auf **http://localhost:3000** (öffentlich lesbar). Zum Bearbeiten anmelden unter `/login` mit den Seed-Credentials aus `.env`:
+App läuft auf **http://localhost:3000** (öffentlich lesbar). Zum Bearbeiten unter `/login` anmelden.
+Weitere Leute lädst du unter `/account` per Einladungslink ein.
 
-| Nutzer  | E-Mail                | Passwort (Default) |
-|---------|-----------------------|--------------------|
-| Elias   | `elias@doener.local`  | `doener123`        |
-| Johanna | `johanna@doener.local`| `veggie123`        |
+### Konten
 
-> Ändere die Passwörter in `.env` vor jedem echten Deployment.
+Konten stehen nur in der Datenbank, nie in Env-Variablen. Es gibt keine offene Registrierung:
+
+- **Erster Nutzer** auf leerer DB: `npm run users -- create --name … --email …` (Docker: `./users.sh create …`)
+- **Alle weiteren**: eingeloggt unter `/account` einen Einladungslink erstellen. Der Link funktioniert einmal,
+  läuft nach 7 Tagen ab und es wird nur sein SHA-256-Hash gespeichert.
+- **Passwort ändern**: unter `/account`
+- **Passwort vergessen**: `./users.sh set-password --email …` im Container (z. B. Coolify-Terminal)
+- **Übersicht**: `./users.sh list`
 
 ---
 
@@ -80,8 +86,6 @@ Trage sichere Werte ein — **`AUTH_SECRET` ist Pflicht**:
 
 ```dotenv
 AUTH_SECRET="<openssl rand -base64 32>"
-ELIAS_PASSWORD="<sicheres-passwort>"
-JOHANNA_PASSWORD="<sicheres-passwort>"
 ```
 
 `DATABASE_URL` musst du **nicht** setzen — Compose überschreibt es fest auf
@@ -93,8 +97,12 @@ JOHANNA_PASSWORD="<sicheres-passwort>"
 docker compose up --build -d
 ```
 
-Beim ersten Boot läuft automatisch `prisma migrate deploy` und das Seeding der zwei
-Nutzer (idempotent). Danach ist die App unter **http://SERVER-IP:3000** erreichbar.
+Beim Start läuft automatisch `prisma migrate deploy`. Danach ist die App unter
+**http://SERVER-IP:3000** erreichbar. Bei einer neuen, leeren DB legst du den ersten Nutzer an mit:
+
+```bash
+docker compose exec app ./users.sh create --name Elias --email elias@example.com
+```
 
 ### 3. Betrieb
 
@@ -128,12 +136,13 @@ auf deine Domain zeigen lassen.
 src/
   app/
     (auth)/login/        Login-Seite (ohne Nav)
+    (auth)/invite/       Einladungslink einlösen
     (app)/               geschützte App: Übersicht, /shops, /cities, /rankings, /map, /dashboard
     api/                 shops · cities · districts · ratings · photos · geocode · auth
   components/            StarRating, MapView/MiniMap, RatingForm, charts/…
   lib/                   db · auth · geocode · scoring · shops · stats · places · chartTheme
   middleware.ts          Zugriff: Seiten & GET-APIs öffentlich, Anlegen/Bearbeiten/Löschen nur mit Login
-prisma/                  schema.prisma · migrations · seed.ts · demo.ts
+prisma/                  schema.prisma · migrations · users.ts (Konto-CLI) · demo.ts
 uploads/                 Foto-Uploads im Dev-Modus (Docker: /data/uploads, per UPLOAD_DIR)
 Dockerfile               Multi-Stage, Next.js standalone
 docker-compose.yml       app + Daten-Volume
@@ -144,7 +153,7 @@ docker-compose.yml       app + Daten-Volume
 ```bash
 npm run dev        # Dev-Server
 npm run build      # prisma generate && next build
-npm run seed       # Nutzer seeden (idempotent)
+npm run users      # Konto-CLI: list · create · set-password
 npm run seed:demo  # Demo-Daten (nur wenn noch keine Läden existieren)
 npx prisma studio  # DB im Browser inspizieren
 npm run typecheck  # Typecheck

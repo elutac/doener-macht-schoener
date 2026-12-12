@@ -21,9 +21,8 @@ fi
 echo "→ Running prisma migrate deploy…"
 node node_modules/prisma/build/index.js migrate deploy
 
-# Seed the two users on first boot (idempotent upsert).
-echo "→ Seeding users (idempotent)…"
-node node_modules/tsx/dist/cli.mjs prisma/seed.ts || echo "  (seed skipped/failed — continuing)"
+# Accounts are never created from env vars. On an empty database, create the
+# first one with ./users.sh create --name … --email … (everyone else via invite).
 
 echo "→ Starting Next.js server on port ${PORT:-3000}…"
 exec node server.js

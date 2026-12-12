@@ -9,8 +9,8 @@ import { jwtVerify } from "jose";
  */
 const COOKIE_NAME = "doener_session";
 
-const AUTH_ONLY_PAGES = [/^\/shops\/new\/?$/, /^\/shops\/discover\/?$/, /^\/shops\/[^/]+\/edit\/?$/];
-const PUBLIC_API = [/^\/api\/auth\/(login|logout)$/];
+const AUTH_ONLY_PAGES = [/^\/account\/?$/, /^\/shops\/new\/?$/, /^\/shops\/discover\/?$/, /^\/shops\/[^/]+\/edit\/?$/];
+const PUBLIC_API = [/^\/api\/auth\/(login|logout|invite)$/];
 const PUBLIC_API_GET = [
   /^\/api\/shops(\/[^/]+)?$/,
   /^\/api\/cities$/,

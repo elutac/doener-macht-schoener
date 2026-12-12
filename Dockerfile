@@ -17,6 +17,7 @@ ENV DATABASE_URL="file:/data/doener.db"
 RUN npm run build
 
 # ---- Runtime tools (Prisma CLI, tsx, bcryptjs with their full dependency trees) ----
+# tsx + bcryptjs power the account CLI (./users.sh).
 # Copying single packages out of node_modules misses their transitive deps
 # (e.g. prisma -> @prisma/config -> effect), so install them into a clean tree
 # at the exact versions from the lockfile.
@@ -56,8 +57,11 @@ COPY --from=tools /tools/node_modules ./node_modules
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
-COPY docker-entrypoint.sh ./docker-entrypoint.sh
-RUN chmod +x ./docker-entrypoint.sh
+# Account CLI (prisma/users.ts) reuses the shared input validation.
+COPY --from=builder /app/src/lib/accountInput.ts ./src/lib/accountInput.ts
+
+COPY docker-entrypoint.sh users.sh ./
+RUN chmod +x ./docker-entrypoint.sh ./users.sh
 
 # Data dir (mounted as a volume) owned by the app user. /legacy-uploads is where
 # the old doener-uploads volume is mounted so existing photos get migrated on boot.
