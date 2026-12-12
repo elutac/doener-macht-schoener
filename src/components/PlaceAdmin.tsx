@@ -126,28 +126,41 @@ export function DetectBoroughs({ districts }: { districts: { id: string; name: s
   const router = useRouter();
   const [done, setDone] = useState<number | null>(null);
   const [found, setFound] = useState(0);
+  // The list shrinks after the refresh at the end, so the run keeps its own total.
+  const [total, setTotal] = useState(0);
 
   async function run() {
+    const list = districts;
+    setTotal(list.length);
     setDone(0);
     setFound(0);
-    for (let i = 0; i < districts.length; i++) {
-      const data = await call(`/api/districts/${districts[i].id}/borough`, "POST", { detect: true }).catch(() => null);
+    for (let i = 0; i < list.length; i++) {
+      const data = await call(`/api/districts/${list[i].id}/borough`, "POST", { detect: true }).catch(() => null);
       if (data?.borough) setFound((n) => n + 1);
       setDone(i + 1);
     }
     router.refresh();
   }
 
-  if (!districts.length) return null;
-  const running = done !== null && done < districts.length;
+  if (done === null && !districts.length) return null;
+  const running = done !== null && done < total;
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink/50">
-      <button onClick={run} disabled={running} className="btn py-1.5 text-xs">
-        {running ? <Loader2 size={13} className="animate-spin" /> : <MapPinned size={13} />} Stadtbezirke ermitteln
-      </button>
-      {done === null
-        ? <span>{districts.length} Stadtteile ohne Stadtbezirk</span>
-        : <span>{done}/{districts.length} geprüft · {found} zugeordnet</span>}
+      {(running || districts.length > 0) && (
+        <button onClick={run} disabled={running} className="btn py-1.5 text-xs">
+          {running ? <Loader2 size={13} className="animate-spin" /> : <MapPinned size={13} />} Stadtbezirke ermitteln
+        </button>
+      )}
+      {done === null ? (
+        <span>{districts.length} Stadtteile ohne Stadtbezirk</span>
+      ) : running ? (
+        <span>{done}/{total} geprüft · {found} zugeordnet</span>
+      ) : (
+        <span>
+          Fertig: {found} von {total} zugeordnet
+          {total - found > 0 && ` · ${total - found} ohne Stadtbezirk (auf der Stadtteil-Seite von Hand setzen)`}
+        </span>
+      )}
     </div>
   );
 }
