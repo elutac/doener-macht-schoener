@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   try {
     const results = await geocode(q.trim());
     return NextResponse.json({ results });
-  } catch (e) {
+  } catch {
     return NextResponse.json(
       { error: "Geocoding fehlgeschlagen", results: [] },
       { status: 502 }

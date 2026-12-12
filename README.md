@@ -142,8 +142,12 @@ npm run build      # prisma generate && next build
 npm run seed       # Nutzer seeden (idempotent)
 npm run seed:demo  # Demo-Daten (nur wenn noch keine Läden existieren)
 npx prisma studio  # DB im Browser inspizieren
-npx tsc --noEmit   # Typecheck
+npm run typecheck  # Typecheck
+npm run lint       # ESLint
+npm test           # Vitest (Scoring & API-Validierung)
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) führt bei jedem Push auf `main` und bei Pull Requests Typecheck, Lint, Tests und Build aus.
 
 ## Hinweise zum Update (Städte & Stadtteile)
 
