@@ -161,7 +161,7 @@ export default async function CityPage({
 
       {shops.length > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {(["geschmack", "preisLeistung", "freundlichkeit", "ambiente"] as const).map((k) => {
+          {(["geschmack", "preisLeistung", "service", "ambiente"] as const).map((k) => {
             const best = rankShops(shops, "all", k)[0];
             const c = CATEGORIES.find((x) => x.key === k)!;
             return (

@@ -1,19 +1,26 @@
+/**
+ * Rating categories. `weight` is the share of the overall score (sums to 1):
+ * taste counts most, then value for money, the rest is seasoning.
+ * Change weights only here; a migration must then recompute Rating.overall
+ * (see prisma/migrations/*_weighted_overall).
+ */
 export const CATEGORIES = [
-  { key: "geschmack", label: "Geschmack", short: "Geschmack", emoji: "😋" },
-  { key: "preisLeistung", label: "Preis-Leistung", short: "P/L", emoji: "💰" },
-  { key: "freundlichkeit", label: "Freundlichkeit", short: "Service", emoji: "😊" },
-  { key: "ambiente", label: "Ambiente", short: "Ambiente", emoji: "🛋️" },
-  { key: "lage", label: "Lage", short: "Lage", emoji: "📍" },
+  { key: "geschmack", label: "Geschmack", short: "Geschmack", emoji: "😋", hint: null, weight: 0.4 },
+  { key: "preisLeistung", label: "Preis-Leistung", short: "P/L", emoji: "💰", hint: null, weight: 0.3 },
+  { key: "service", label: "Service", short: "Service", emoji: "😊", hint: "Freundlichkeit & Wartezeit", weight: 0.1 },
+  { key: "ambiente", label: "Ambiente", short: "Ambiente", emoji: "🛋️", hint: null, weight: 0.1 },
+  { key: "lage", label: "Lage", short: "Lage", emoji: "📍", hint: null, weight: 0.1 },
 ] as const;
 
 export type CategoryKey = (typeof CATEGORIES)[number]["key"];
 
 export type CategoryScores = Record<CategoryKey, number>;
 
-/** Overall score = mean of the five category scores, rounded to 2 decimals. */
+/** Overall score = weighted mean of the five category scores, rounded to 2 decimals. */
 export function computeOverall(s: CategoryScores): number {
-  const sum = CATEGORIES.reduce((acc, c) => acc + s[c.key], 0);
-  return Math.round((sum / CATEGORIES.length) * 100) / 100;
+  const sum = CATEGORIES.reduce((acc, c) => acc + s[c.key] * c.weight, 0);
+  // Scores are halves, so the sum has at most two decimals; this only strips float noise.
+  return Math.round(Number((sum * 100).toFixed(6))) / 100;
 }
 
 /** Average of a list of numbers, or null if empty. */

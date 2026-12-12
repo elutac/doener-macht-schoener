@@ -27,7 +27,7 @@ export interface ExistingRating extends CategoryScores {
 /** Fired by the "Bearbeiten" button on a rating card to open it in this form. */
 export const EDIT_RATING_EVENT = "edit-rating";
 
-const EMPTY: CategoryScores = { geschmack: 0, preisLeistung: 0, freundlichkeit: 0, ambiente: 0, lage: 0 };
+const EMPTY: CategoryScores = { geschmack: 0, preisLeistung: 0, service: 0, ambiente: 0, lage: 0 };
 
 function today() {
   const d = new Date();
@@ -69,7 +69,7 @@ export default function RatingForm({
   // Load the user's rating for the selected kind (or reset for a fresh one).
   useEffect(() => {
     const r = existing[kind];
-    setScores(r ? { geschmack: r.geschmack, preisLeistung: r.preisLeistung, freundlichkeit: r.freundlichkeit, ambiente: r.ambiente, lage: r.lage } : EMPTY);
+    setScores(r ? { geschmack: r.geschmack, preisLeistung: r.preisLeistung, service: r.service, ambiente: r.ambiente, lage: r.lage } : EMPTY);
     setPrice(r?.priceEuro != null ? String(r.priceEuro) : "");
     setComment(r?.comment ?? "");
     setVisitedAt(r ? r.visitedAt.slice(0, 10) : today());
@@ -181,9 +181,13 @@ export default function RatingForm({
       <div className="space-y-1">
         {CATEGORIES.map((c) => (
           <div key={c.key} className="-mx-2 flex items-center justify-between gap-2 rounded-xl px-2 py-2 hover:bg-raised/60">
-            <span className="whitespace-nowrap text-sm text-ink/80">
-              <span className="mr-1.5">{c.emoji}</span>
-              {c.label}
+            <span className="min-w-0 text-sm text-ink/80">
+              <span className="whitespace-nowrap">
+                <span className="mr-1.5">{c.emoji}</span>
+                {c.label}
+                <span className="ml-1.5 text-[11px] tabular-nums text-ink/40">{Math.round(c.weight * 100)} %</span>
+              </span>
+              {c.hint && <span className="block pl-6 text-[11px] leading-tight text-ink/45">{c.hint}</span>}
             </span>
             <div className="flex items-center gap-2">
               <StarRating

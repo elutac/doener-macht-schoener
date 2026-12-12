@@ -14,8 +14,10 @@ export interface RatingFields extends CategoryScores {
 export function parseRatingFields(
   body: Record<string, unknown>
 ): { ok: true; data: RatingFields } | { ok: false; error: string } {
-  const { ambiente, freundlichkeit, lage, preisLeistung, geschmack, priceEuro, comment, visitedAt } = body;
-  const scores = { ambiente, freundlichkeit, lage, preisLeistung, geschmack };
+  const { ambiente, lage, preisLeistung, geschmack, priceEuro, comment, visitedAt } = body;
+  // "freundlichkeit" is the old name of "service"; still accepted from tabs opened before the rename.
+  const service = body.service ?? body.freundlichkeit;
+  const scores = { ambiente, service, lage, preisLeistung, geschmack };
   for (const [k, v] of Object.entries(scores)) {
     if (typeof v !== "number" || v < 0.5 || v > 5 || (v * 2) % 1 !== 0) {
       return { ok: false, error: `Ungültige Bewertung für ${k}` };

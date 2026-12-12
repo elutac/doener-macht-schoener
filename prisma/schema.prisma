@@ -97,11 +97,11 @@ model Rating {
   userId        String
   kind          String // "normal" | "veggie"
   ambiente      Float
-  freundlichkeit Float
+  service       Float // "Service": Freundlichkeit & Wartezeit (was "freundlichkeit")
   lage          Float
   preisLeistung Float
   geschmack     Float
-  overall       Float // precomputed mean of the 5 categories
+  overall       Float // precomputed weighted mean, see computeOverall in src/lib/scoring.ts
   priceEuro     Float?
   comment       String?
   visitedAt     DateTime @default(now())

@@ -105,7 +105,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
       id: r.id,
       geschmack: r.geschmack,
       preisLeistung: r.preisLeistung,
-      freundlichkeit: r.freundlichkeit,
+      service: r.service,
       ambiente: r.ambiente,
       lage: r.lage,
       priceEuro: r.priceEuro,
