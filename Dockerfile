@@ -35,7 +35,8 @@ RUN v() { node -p "require('/tmp/v/$1.json').version"; } \
 # ---- Runner ----
 FROM node:22-alpine AS runner
 WORKDIR /app
-RUN apk add --no-cache openssl
+# curl: used by Coolify's healthcheck (it tries curl, then wget).
+RUN apk add --no-cache openssl curl
 ENV NODE_ENV=production
 ENV PORT=3000
 # Listen on all interfaces so the reverse proxy can reach the container.
@@ -69,4 +70,12 @@ RUN mkdir -p /data/uploads /legacy-uploads && chown -R nextjs:nodejs /data /lega
 
 USER nextjs
 EXPOSE 3000
+
+# Container health: /api/health returns 200 when the app and SQLite respond,
+# 503 otherwise (busybox wget exits non-zero on both 503 and refused connections).
+# Use 127.0.0.1, not localhost: inside the container localhost can resolve to
+# ::1, and Next only listens on IPv4 (HOSTNAME=0.0.0.0).
+# Coolify replaces this with its own check when its healthcheck is enabled.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-3000}/api/health" || exit 1
 ENTRYPOINT ["./docker-entrypoint.sh"]
