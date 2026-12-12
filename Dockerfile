@@ -16,6 +16,21 @@ COPY . .
 ENV DATABASE_URL="file:/data/doener.db"
 RUN npm run build
 
+# ---- Runtime tools (Prisma CLI, tsx, bcryptjs with their full dependency trees) ----
+# Copying single packages out of node_modules misses their transitive deps
+# (e.g. prisma -> @prisma/config -> effect), so install them into a clean tree
+# at the exact versions from the lockfile.
+FROM node:22-alpine AS tools
+WORKDIR /tools
+RUN apk add --no-cache openssl
+COPY --from=deps /app/node_modules/prisma/package.json /tmp/v/prisma.json
+COPY --from=deps /app/node_modules/tsx/package.json /tmp/v/tsx.json
+COPY --from=deps /app/node_modules/bcryptjs/package.json /tmp/v/bcryptjs.json
+RUN v() { node -p "require('/tmp/v/$1.json').version"; } \
+ && echo '{"private":true}' > package.json \
+ && npm install --no-audit --no-fund \
+      "prisma@$(v prisma)" "tsx@$(v tsx)" "bcryptjs@$(v bcryptjs)"
+
 # ---- Runner ----
 FROM node:22-alpine AS runner
 WORKDIR /app
@@ -35,11 +50,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
 # Prisma: schema, migrations, generated client, engines, and CLI for migrate deploy
 COPY --from=builder /app/prisma ./prisma
+COPY --from=tools /tools/node_modules ./node_modules
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder /app/node_modules/tsx ./node_modules/tsx
-COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
 
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x ./docker-entrypoint.sh
