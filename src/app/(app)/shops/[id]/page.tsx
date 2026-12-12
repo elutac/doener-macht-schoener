@@ -24,6 +24,7 @@ import RadarPanel from "@/components/charts/RadarPanel";
 import MiniMap from "@/components/MiniMap";
 import PhotoGallery from "@/components/PhotoGallery";
 import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
+import EditRatingButton from "@/components/EditRatingButton";
 import { Breadcrumbs, CategoryBars, KindChips, LoginPrompt, ScoreRing, SectionTitle } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -110,6 +111,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
       priceEuro: r.priceEuro,
       comment: r.comment,
       visitedAt: r.visitedAt.toISOString(),
+      photos: r.photos.map((p) => ({ id: p.id, filename: p.filename })),
     };
   }
   // Show the user's own rating first; otherwise start with their usual kind.
@@ -280,7 +282,19 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
                           </div>
                         </div>
                       </div>
-                      <span className="font-display text-2xl font-bold tabular-nums text-gold">{formatScore(r.overall)}</span>
+                      <div className="flex items-center gap-2">
+                        {user?.id === r.userId && (
+                          <>
+                            <EditRatingButton kind={r.kind as Kind} />
+                            <ConfirmDeleteButton
+                              url={`/api/ratings/${r.id}`}
+                              confirmText={`Deine ${r.kind === "veggie" ? "Veggie" : "Normal"}-Bewertung${r.photos.length ? " samt Fotos" : ""} löschen?`}
+                              small
+                            />
+                          </>
+                        )}
+                        <span className="font-display text-2xl font-bold tabular-nums text-gold">{formatScore(r.overall)}</span>
+                      </div>
                     </div>
                     {r.comment && (
                       <p className="mt-3 border-l-2 border-gold/40 pl-3 text-sm italic leading-relaxed text-ink/75">
@@ -322,12 +336,13 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
           <div className="order-4 lg:order-none">
           <PhotoGallery
             shopId={shop.id}
-            canEdit={!!user}
+            canUpload={!!user}
             photos={shop.photos.map((p) => ({
               id: p.id,
               filename: p.filename,
               caption: p.caption,
               by: p.rating?.user.name ?? null,
+              canEdit: !!user && (!p.rating || p.rating.userId === user.id),
               date: p.createdAt.toISOString(),
             }))}
           />

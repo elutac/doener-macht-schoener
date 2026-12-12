@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, Trash2, X } from "lucide-react";
 import StarRating from "@/components/StarRating";
+import { photoUrl } from "@/lib/photos";
 import {
   CATEGORIES,
   computeOverall,
@@ -20,7 +21,11 @@ export interface ExistingRating extends CategoryScores {
   priceEuro: number | null;
   comment: string | null;
   visitedAt: string;
+  photos: { id: string; filename: string }[];
 }
+
+/** Fired by the "Bearbeiten" button on a rating card to open it in this form. */
+export const EDIT_RATING_EVENT = "edit-rating";
 
 const EMPTY: CategoryScores = { geschmack: 0, preisLeistung: 0, freundlichkeit: 0, ambiente: 0, lage: 0 };
 
@@ -49,6 +54,17 @@ export default function RatingForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [removingPhoto, setRemovingPhoto] = useState<string | null>(null);
+
+  // "Bearbeiten" on one of the user's rating cards → switch to that kind.
+  useEffect(() => {
+    const onEdit = (e: Event) => {
+      const k = (e as CustomEvent<Kind>).detail;
+      if (KINDS.includes(k)) setKind(k);
+    };
+    window.addEventListener(EDIT_RATING_EVENT, onEdit);
+    return () => window.removeEventListener(EDIT_RATING_EVENT, onEdit);
+  }, []);
 
   // Load the user's rating for the selected kind (or reset for a fresh one).
   useEffect(() => {
@@ -77,8 +93,8 @@ export default function RatingForm({
     setSaving(true);
     setError(null);
 
-    const res = await fetch("/api/ratings", {
-      method: "POST",
+    const res = await fetch(current ? `/api/ratings/${current.id}` : "/api/ratings", {
+      method: current ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         shopId,
@@ -117,10 +133,26 @@ export default function RatingForm({
   }
 
   async function remove() {
-    if (!current || !confirm(`Deine ${kind === "veggie" ? "Veggie" : "Normal"}-Bewertung löschen?`)) return;
+    if (!current) return;
+    const withPhotos = current.photos.length
+      ? ` ${current.photos.length === 1 ? "Das zugehörige Foto wird" : `Die ${current.photos.length} zugehörigen Fotos werden`} auch gelöscht.`
+      : "";
+    if (!confirm(`Deine ${kind === "veggie" ? "Veggie" : "Normal"}-Bewertung löschen?${withPhotos}`)) return;
     setSaving(true);
-    await fetch(`/api/ratings/${current.id}`, { method: "DELETE" });
+    setError(null);
+    const res = await fetch(`/api/ratings/${current.id}`, { method: "DELETE" });
     setSaving(false);
+    if (!res.ok) setError((await res.json().catch(() => ({}))).error ?? "Löschen fehlgeschlagen");
+    router.refresh();
+  }
+
+  async function removePhoto(id: string) {
+    if (!confirm("Foto löschen?")) return;
+    setRemovingPhoto(id);
+    setError(null);
+    const res = await fetch(`/api/photos/${id}`, { method: "DELETE" });
+    setRemovingPhoto(null);
+    if (!res.ok) setError((await res.json().catch(() => ({}))).error ?? "Löschen fehlgeschlagen");
     router.refresh();
   }
 
@@ -221,6 +253,22 @@ export default function RatingForm({
       <div>
         <span className="label">Fotos</span>
         <div className="flex flex-wrap gap-2">
+          {current?.photos.map((p) => (
+            <div key={p.id} className="relative h-16 w-16 overflow-hidden rounded-xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photoUrl(p.filename)} alt="" className="h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={() => removePhoto(p.id)}
+                disabled={removingPhoto === p.id}
+                className="absolute right-0.5 top-0.5 rounded-full bg-night/80 p-0.5 text-red-300"
+                aria-label="Gespeichertes Foto löschen"
+                title="Foto löschen"
+              >
+                {removingPhoto === p.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+              </button>
+            </div>
+          ))}
           {previews.map((src, i) => (
             <div key={src} className="relative h-16 w-16 overflow-hidden rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
