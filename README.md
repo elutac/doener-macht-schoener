@@ -59,11 +59,16 @@ App läuft auf **http://localhost:3000** (öffentlich lesbar). Zum Bearbeiten an
 
 ## Deployment mit Docker (VPS)
 
-Die App läuft als ein einziger Container. **Zwei benannte Volumes** halten die Daten
-persistent — auch über `down`/`up`/Rebuilds hinweg:
+Die App läuft als ein einziger Container. Das benannte Volume `doener-db` hält alle
+Daten persistent — auch über `down`/`up`/Rebuilds hinweg:
 
-- `doener-db` → SQLite-Datei unter `/data/doener.db`
-- `doener-uploads` → Foto-Uploads unter `/app/public/uploads`
+- SQLite-Datei unter `/data/doener.db`
+- Foto-Uploads unter `/data/uploads` (ausgeliefert über `/api/photos/file/…`, nie aus `public/`)
+
+Ältere Installationen hatten Fotos im Volume `doener-uploads`. Es ist jetzt unter
+`/legacy-uploads` eingehängt; beim Start verschiebt der Container vorhandene Fotos
+automatisch nach `/data/uploads`. Sobald das Volume leer ist, kannst du es aus
+`docker-compose.yml` entfernen (`docker volume rm <projekt>_doener-uploads`).
 
 ### 1. `.env` auf dem Server anlegen
 
@@ -129,9 +134,9 @@ src/
   lib/                   db · auth · geocode · scoring · shops · stats · places · chartTheme
   middleware.ts          Zugriff: Seiten & GET-APIs öffentlich, Anlegen/Bearbeiten/Löschen nur mit Login
 prisma/                  schema.prisma · migrations · seed.ts · demo.ts
-public/uploads/          Foto-Uploads (Volume)
+uploads/                 Foto-Uploads im Dev-Modus (Docker: /data/uploads, per UPLOAD_DIR)
 Dockerfile               Multi-Stage, Next.js standalone
-docker-compose.yml       app + 2 Volumes
+docker-compose.yml       app + Daten-Volume
 ```
 
 ## Nützliche Scripts

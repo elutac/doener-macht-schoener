@@ -17,7 +17,10 @@ services:
       JOHANNA_PASSWORD: "${JOHANNA_PASSWORD:?set JOHANNA_PASSWORD in your .env}"
     volumes:
       - doener-db:/data
-      - doener-uploads:/app/public/uploads
+      # Photos now live on doener-db under /data/uploads. The old uploads volume is
+      # only mounted so the entrypoint can move existing photos over on boot; it
+      # can be removed (here and below) once it is empty.
+      - doener-uploads:/legacy-uploads
 
 volumes:
   doener-db:

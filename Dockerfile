@@ -22,6 +22,8 @@ WORKDIR /app
 RUN apk add --no-cache openssl
 ENV NODE_ENV=production
 ENV PORT=3000
+# Photos live on the data volume next to the DB (not under /public).
+ENV UPLOAD_DIR=/data/uploads
 
 # Non-root user
 RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
@@ -42,8 +44,9 @@ COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x ./docker-entrypoint.sh
 
-# Data + uploads dirs (mounted as volumes) owned by the app user
-RUN mkdir -p /data /app/public/uploads && chown -R nextjs:nodejs /data /app/public/uploads
+# Data dir (mounted as a volume) owned by the app user. /legacy-uploads is where
+# the old doener-uploads volume is mounted so existing photos get migrated on boot.
+RUN mkdir -p /data/uploads /legacy-uploads && chown -R nextjs:nodejs /data /legacy-uploads
 
 USER nextjs
 EXPOSE 3000

@@ -7,8 +7,7 @@ build
 .env.local
 prisma/*.db
 prisma/*.db-journal
-public/uploads/*
-!public/uploads/.gitkeep
+uploads/
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo

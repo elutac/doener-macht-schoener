@@ -4,7 +4,7 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { MIME, UPLOAD_DIR } from "@/lib/uploads";
+import { MIME, UPLOAD_DIR, sniffImageExt } from "@/lib/uploads";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const EXT_BY_MIME = Object.fromEntries(
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Bewertung nicht gefunden" }, { status: 400 });
     }
   }
+  const uploads: { data: Buffer; ext: string }[] = [];
   for (const file of files) {
     if (!EXT_BY_MIME[file.type]) {
       return NextResponse.json({ error: `${file.name}: nur Bilder erlaubt` }, { status: 400 });
@@ -40,14 +41,22 @@ export async function POST(req: NextRequest) {
     if (file.size > MAX_BYTES) {
       return NextResponse.json({ error: `${file.name}: zu groß (max 10 MB)` }, { status: 400 });
     }
+    const data = Buffer.from(await file.arrayBuffer());
+    // The declared MIME type is client-controlled; the extension (and therefore
+    // the Content-Type we serve later) comes from the actual file content.
+    const ext = sniffImageExt(data);
+    if (!ext) {
+      return NextResponse.json({ error: `${file.name}: kein gültiges Bild` }, { status: 400 });
+    }
+    uploads.push({ data, ext });
   }
 
   await mkdir(UPLOAD_DIR, { recursive: true });
   const photos = [];
-  for (const file of files) {
-    // Extension comes from the validated MIME type, never from the user's filename.
-    const filename = `${randomUUID()}.${EXT_BY_MIME[file.type]}`;
-    await writeFile(path.join(UPLOAD_DIR, filename), Buffer.from(await file.arrayBuffer()));
+  for (const { data, ext } of uploads) {
+    // Random name + content-derived extension, never the user's filename.
+    const filename = `${randomUUID()}.${ext}`;
+    await writeFile(path.join(UPLOAD_DIR, filename), data, { flag: "wx" });
     photos.push(
       await prisma.photo.create({
         data: {
