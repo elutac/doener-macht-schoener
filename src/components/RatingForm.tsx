@@ -9,6 +9,7 @@ import { photoUrl } from "@/lib/photos";
 import {
   CATEGORIES,
   computeOverall,
+  effectiveWeights,
   formatScore,
   KINDS,
   scoreColor,
@@ -16,14 +17,18 @@ import {
   type CategoryKey,
   type CategoryScores,
   type Kind,
+  type MaybeScores,
+  type StoredScores,
 } from "@/lib/scoring";
 import { starDescription } from "@/lib/starDescriptions";
+import { CONSUMPTIONS, ratedCategories, SKIPPED_CATEGORIES, type Consumption } from "@/lib/consumption";
 
-export interface ExistingRating extends CategoryScores {
+export interface ExistingRating extends StoredScores {
   id: string;
   priceEuro: number | null;
   comment: string | null;
   visitedAt: string;
+  consumption: Consumption | null;
   photos: { id: string; filename: string }[];
 }
 
@@ -53,6 +58,7 @@ export default function RatingForm({
   const [price, setPrice] = useState("");
   const [comment, setComment] = useState("");
   const [visitedAt, setVisitedAt] = useState(today());
+  const [consumption, setConsumption] = useState<Consumption | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,23 +80,38 @@ export default function RatingForm({
   // Load the user's rating for the selected kind (or reset for a fresh one).
   useEffect(() => {
     const r = existing[kind];
-    setScores(r ? { geschmack: r.geschmack, preisLeistung: r.preisLeistung, service: r.service, ambiente: r.ambiente, lage: r.lage } : EMPTY);
+    setScores(
+      r
+        ? { geschmack: r.geschmack ?? 0, preisLeistung: r.preisLeistung ?? 0, service: r.service ?? 0, ambiente: r.ambiente ?? 0, lage: r.lage ?? 0 }
+        : EMPTY
+    );
     setPrice(r?.priceEuro != null ? String(r.priceEuro) : "");
     setComment(r?.comment ?? "");
     setVisitedAt(r ? r.visitedAt.slice(0, 10) : today());
+    setConsumption(r?.consumption ?? null);
     setFiles([]);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, existing[kind]?.id]);
 
-  const complete = CATEGORIES.every((c) => scores[c.key] > 0);
-  const overall = complete ? computeOverall(scores) : null;
+  // Categories you can't judge for Mitnahme/Lieferung are hidden and don't count.
+  const rated = ratedCategories(consumption);
+  const shownCategories = CATEGORIES.filter((c) => rated.includes(c.key));
+  const weights = effectiveWeights(rated);
+  const skippedLabels = consumption
+    ? CATEGORIES.filter((c) => (SKIPPED_CATEGORIES[consumption] as readonly string[]).includes(c.key)).map((c) => c.label)
+    : [];
+  const ratedScores = Object.fromEntries(
+    CATEGORIES.map((c) => [c.key, rated.includes(c.key) ? scores[c.key] : null])
+  ) as MaybeScores;
+  const complete = shownCategories.every((c) => scores[c.key] > 0);
+  const overall = complete ? computeOverall(ratedScores) : null;
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!complete) return setError("Bitte alle fünf Kategorien bewerten.");
+    if (!complete) return setError(`Bitte alle ${shownCategories.length === 5 ? "fünf" : shownCategories.length === 4 ? "vier" : "drei"} Kategorien bewerten.`);
     const parsedPrice = price.trim() ? parseFloat(price.replace(",", ".")) : null;
     if (parsedPrice !== null && (Number.isNaN(parsedPrice) || parsedPrice < 0)) {
       return setError("Preis ist ungültig.");
@@ -104,9 +125,10 @@ export default function RatingForm({
       body: JSON.stringify({
         shopId,
         kind,
-        ...scores,
+        ...ratedScores,
         priceEuro: parsedPrice,
         comment,
+        consumption,
         visitedAt: new Date(`${visitedAt}T12:00:00`).toISOString(),
       }),
     });
@@ -183,8 +205,37 @@ export default function RatingForm({
         </div>
       </div>
 
+      <div>
+        <span className="label" id="consumption-label">
+          Gegessen <span className="normal-case tracking-normal text-ink/35">(optional)</span>
+        </span>
+        <div className="segmented flex w-full sm:inline-flex sm:w-auto" role="radiogroup" aria-labelledby="consumption-label">
+          {CONSUMPTIONS.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              role="radio"
+              aria-checked={consumption === c.key}
+              data-active={consumption === c.key}
+              // Tapping the selected option again clears it.
+              onClick={() => setConsumption((v) => (v === c.key ? null : c.key))}
+              className="flex-1 sm:flex-none"
+            >
+              <span className="mr-1">{c.emoji}</span>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        {skippedLabels.length > 0 && (
+          <p className="mt-1.5 text-[12px] leading-tight text-ink/45">
+            {skippedLabels.join(" und ")} {skippedLabels.length === 1 ? "entfällt" : "entfallen"} und{" "}
+            {skippedLabels.length === 1 ? "zählt" : "zählen"} nicht zur Gesamtnote.
+          </p>
+        )}
+      </div>
+
       <div className="space-y-1">
-        {CATEGORIES.map((c) => {
+        {shownCategories.map((c) => {
           const shown = hovered[c.key] ?? scores[c.key];
           const description = starDescription(c.key, shown);
           return (
@@ -199,7 +250,7 @@ export default function RatingForm({
                     </span>
                   </span>{" "}
                   <span className="inline-block whitespace-nowrap pl-6 text-[11px] tabular-nums text-ink/40 sm:ml-0.5 sm:pl-0">
-                    {Math.round(c.weight * 100)} %
+                    {Math.round((weights[c.key] ?? 0) * 100)} %
                   </span>
                   {c.hint && <span className="block pl-6 text-[11px] leading-tight text-ink/45">{c.hint}</span>}
                 </span>

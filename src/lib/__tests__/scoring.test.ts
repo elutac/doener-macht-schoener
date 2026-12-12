@@ -120,3 +120,18 @@ describe("formatting", () => {
     expect(kindLabel("anything")).toBe("Normal 🥩");
   });
 });
+
+describe("computeOverall with unrated categories", () => {
+  it("leaves null categories out and rescales the rest", () => {
+    // Ambiente 1 star would pull the score down; unrated it simply doesn't count.
+    expect(computeOverall({ ...scores({ geschmack: 5, preisLeistung: 4 }), ambiente: null })).toBe(
+      Math.round(((5 * 0.4 + 4 * 0.3 + 3 * 0.1 + 3 * 0.1) / 0.9) * 100) / 100
+    );
+    expect(computeOverall({ ...scores(), ambiente: null, service: null })).toBe(3);
+    expect(computeOverall({ geschmack: 5, preisLeistung: 4, lage: 3, ambiente: null, service: null })).toBe(4.38);
+  });
+
+  it("refuses to score nothing", () => {
+    expect(() => computeOverall({ geschmack: null, preisLeistung: null, lage: null, ambiente: null, service: null })).toThrow();
+  });
+});

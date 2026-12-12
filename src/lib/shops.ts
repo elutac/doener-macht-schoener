@@ -50,7 +50,7 @@ export function aggregateShop(shop: ShopWithRelations): ShopAggregate {
     .filter((p): p is number => typeof p === "number");
 
   const categories = {} as Record<CategoryKey, number | null>;
-  for (const c of CATEGORIES) categories[c.key] = average(ratings.map((r) => r[c.key]));
+  for (const c of CATEGORIES) categories[c.key] = average(ratings.map((r) => r[c.key]).filter((v): v is number => v !== null));
 
   const byUserLists: Record<string, number[]> = {};
   for (const r of ratings) (byUserLists[r.user.name] ??= []).push(r.overall);

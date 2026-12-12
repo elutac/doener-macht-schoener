@@ -16,7 +16,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (rating.userId !== user.id) {
     return NextResponse.json({ error: "Nur eigene Bewertungen bearbeiten" }, { status: 403 });
   }
-  const parsed = parseRatingFields(await req.json().catch(() => ({})));
+  const parsed = parseRatingFields(await req.json().catch(() => ({})), rating.consumption);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const updated = await prisma.rating.update({ where: { id }, data: parsed.data });
   return NextResponse.json({ rating: updated });

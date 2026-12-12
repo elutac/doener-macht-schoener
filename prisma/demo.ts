@@ -4,7 +4,8 @@
  * Refuses to run if shops already exist (never touches real data).
  */
 import { PrismaClient } from "@prisma/client";
-import { computeOverall } from "../src/lib/scoring";
+import { computeOverall, type CategoryKey, type MaybeScores, type StoredScores } from "../src/lib/scoring";
+import { ratedCategories } from "../src/lib/consumption";
 
 const prisma = new PrismaClient();
 
@@ -96,11 +97,14 @@ async function main() {
             ambiente: clampHalf(q - 0.6 + (rnd() - 0.5) * 2),
             lage: clampHalf(3.5 + (rnd() - 0.5) * 2.5),
           };
-          const overall = computeOverall(s);
           const visitedAt = new Date(Date.now() - Math.floor(rnd() * 240) * 86400000);
+          const consumption = (["vor_ort", "mitnahme", "lieferung", null] as const)[visitedAt.getDate() % 4];
+          const rated = ratedCategories(consumption);
+          const stored = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, rated.includes(k as CategoryKey) ? v : null])) as MaybeScores as StoredScores;
+          const overall = computeOverall(stored);
           await prisma.rating.create({
             data: {
-              shopId: shop.id, userId: u.id, kind, ...s, overall,
+              shopId: shop.id, userId: u.id, kind, ...stored, overall, consumption,
               priceEuro: Math.round((kind === "veggie" ? 6 : 6.5) + rnd() * 3) + (rnd() > 0.5 ? 0.5 : 0),
               comment: COMMENTS[Math.floor(rnd() * COMMENTS.length)],
               visitedAt, createdAt: visitedAt,
