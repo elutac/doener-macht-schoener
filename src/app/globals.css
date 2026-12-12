@@ -75,7 +75,7 @@
     @apply inline-flex rounded-xl border border-line bg-night/60 p-1;
   }
   .segmented > * {
-    @apply flex items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-sm text-ink/55 transition hover:text-ink sm:py-1.5;
+    @apply flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-ink/55 transition hover:text-ink sm:py-1.5;
   }
   .segmented > [data-active="true"] {
     @apply bg-raised text-ink shadow-card;
