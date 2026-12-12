@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
+import { getRaterFilter } from "@/lib/raterFilter";
 import { districtStats, rankGroups, rankShops } from "@/lib/stats";
 import { formatEuro, scoreFor, scoreLabel, type KindFilter } from "@/lib/scoring";
 import MiniMap from "@/components/MiniMap";
@@ -43,7 +44,8 @@ export default async function DistrictPage({
   });
   if (!district) notFound();
 
-  const cityShops = await getShopAggregates({ cityId: city.id });
+  const raters = await getRaterFilter();
+  const cityShops = await getShopAggregates({ cityId: city.id }, raters.ids);
   const shops = cityShops.filter((s) => s.districtId === district.id);
   const ranked = rankShops(shops, kind);
   const unrated = shops.filter((s) => scoreFor(s, kind) === null);

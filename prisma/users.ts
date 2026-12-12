@@ -2,8 +2,8 @@
  * Account admin from the command line (no account data in env vars).
  *
  *   users list
- *   users create --name Elias --email elias@example.com
- *   users set-password --email elias@example.com
+ *   users create --name Alex --email alex@example.com
+ *   users set-password --email alex@example.com
  *
  * The password is asked for interactively (hidden). When stdin is not a
  * terminal, the first line of stdin is used instead.

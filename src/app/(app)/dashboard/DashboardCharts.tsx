@@ -34,6 +34,7 @@ export default function DashboardCharts({
   categories,
   kindSeries,
   userSeries,
+  userSeriesLimited = false,
   cityBars,
   scatter,
   monthly,
@@ -41,6 +42,7 @@ export default function DashboardCharts({
   categories: Array<{ key: string; short: string }>;
   kindSeries: RadarSeries[];
   userSeries: RadarSeries[];
+  userSeriesLimited?: boolean;
   cityBars: Array<{ name: string; score: number; shops: number }>;
   scatter: Array<{ name: string; price: number; overall: number }>;
   monthly: Array<{ month: string; count: number }>;
@@ -53,7 +55,7 @@ export default function DashboardCharts({
         </Panel>
       )}
       {userSeries.length > 0 && (
-        <Panel title="Bewerter im Vergleich" hint="Wer ist strenger?">
+        <Panel title="Bewerter im Vergleich" hint={userSeriesLimited ? `Wer ist strenger? · die ${userSeries.length} aktivsten` : "Wer ist strenger?"}>
           <RadarPanel categories={categories} series={userSeries} />
         </Panel>
       )}

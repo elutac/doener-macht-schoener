@@ -11,7 +11,7 @@ const display = Bricolage_Grotesque({
 
 export const metadata: Metadata = {
   title: { default: "Döner macht schöner", template: "%s · Döner macht schöner" },
-  description: "Persönliche Döner-Bewertungen von Elias & Johanna",
+  description: "Döner-Läden entdecken, bewerten und vergleichen",
   appleWebApp: { capable: true, title: "Döner", statusBarStyle: "black-translucent" },
 };
 

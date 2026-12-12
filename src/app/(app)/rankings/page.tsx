@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getShopAggregates } from "@/lib/shops";
+import { getRaterFilter } from "@/lib/raterFilter";
 import { cityStats, districtStats, rankGroups, rankShops } from "@/lib/stats";
 import { CATEGORIES, type CategoryKey, type KindFilter } from "@/lib/scoring";
 import { GroupRanking, KindTabs, ShopRanking } from "@/components/Rankings";
@@ -17,7 +18,8 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
   const scope: Scope = sp.scope === "cities" || sp.scope === "districts" ? sp.scope : "shops";
   const kind: KindFilter = sp.kind === "normal" || sp.kind === "veggie" ? sp.kind : "all";
   const cat = CATEGORIES.find((c) => c.key === sp.cat)?.key as CategoryKey | undefined;
-  const all = await getShopAggregates();
+  const raters = await getRaterFilter();
+  const all = await getShopAggregates(undefined, raters.ids);
 
   const cities = [...new Map(all.map((s) => [s.citySlug, s.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const citySlug = cities.some(([s]) => s === sp.city) ? sp.city : undefined;

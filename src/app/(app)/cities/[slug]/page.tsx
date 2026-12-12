@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
+import { getRaterFilter } from "@/lib/raterFilter";
 import { districtStats, rankGroups, rankShops } from "@/lib/stats";
 import { CATEGORIES, formatEuro, scoreFor, scoreLabel, type KindFilter } from "@/lib/scoring";
 import MiniMap from "@/components/MiniMap";
@@ -40,7 +41,8 @@ export default async function CityPage({
   });
   if (!city) notFound();
 
-  const [shops, allShops] = await Promise.all([getShopAggregates({ cityId: city.id }), getShopAggregates()]);
+  const raters = await getRaterFilter();
+  const [shops, allShops] = await Promise.all([getShopAggregates({ cityId: city.id }, raters.ids), getShopAggregates(undefined, raters.ids)]);
   const ranked = rankShops(shops, kind);
   const districts = rankGroups(districtStats(shops, kind));
   // Districts without shops still appear (unranked) so they can be managed.
