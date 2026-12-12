@@ -10,6 +10,7 @@ import { getRaterFilter } from "@/lib/raterFilter";
 import { ratingWhere } from "@/lib/raterSelection";
 import { rankOf } from "@/lib/stats";
 import {
+  average,
   CATEGORIES,
   formatEuro,
   formatScore,
@@ -18,6 +19,13 @@ import {
   type Kind,
 } from "@/lib/scoring";
 import { photoUrl } from "@/lib/photos";
+import {
+  CONSUMPTIONS,
+  consumptionLabel,
+  filterByConsumption,
+  isConsumption,
+  parseConsumptionFilter,
+} from "@/lib/consumption";
 import { googleMapsUrl } from "@/lib/googleMaps";
 import { distanceKm, formatDistance } from "@/lib/geo";
 import { CHART, chartUserColors, MAX_CHART_RATERS, userColor } from "@/lib/chartTheme";
@@ -39,8 +47,15 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: shop?.name ?? "Laden" };
 }
 
-export default async function ShopDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ShopDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ art?: string | string[] }>;
+}) {
   const { id } = await params;
+  const consumptionFilter = parseConsumptionFilter((await searchParams).art);
   const user = await getCurrentUser();
   const raters = await getRaterFilter();
 
@@ -94,7 +109,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
     const rs = shopRatings.filter(pred);
     const out: Record<string, number | null> = {};
     for (const c of CATEGORIES)
-      out[c.key] = rs.length ? rs.reduce((a, r) => a + r[c.key], 0) / rs.length : null;
+      out[c.key] = average(rs.map((r) => r[c.key]).filter((v): v is number => v !== null));
     return out;
   };
   const raterNames = [...new Set(shop.ratings.map((r) => r.user.name))];
@@ -119,6 +134,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
       priceEuro: r.priceEuro,
       comment: r.comment,
       visitedAt: r.visitedAt.toISOString(),
+      consumption: isConsumption(r.consumption) ? r.consumption : null,
       photos: r.photos.map((p) => ({ id: p.id, filename: p.filename })),
     };
   }
@@ -130,6 +146,11 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
       : existing.normal
         ? "normal"
         : "veggie";
+
+  // "Vor Ort / Mitnahme / Lieferung" filter for the list below; only offered once someone has stated it.
+  const consumptionCounts = new Map(CONSUMPTIONS.map((c) => [c.key, shop.ratings.filter((r) => r.consumption === c.key).length]));
+  const showConsumptionFilter = [...consumptionCounts.values()].some((n) => n > 0);
+  const listedRatings = filterByConsumption(shop.ratings, consumptionFilter);
 
   const cover = shop.photos[0]?.filename;
   const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`;
@@ -263,15 +284,38 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
             </section>
           )}
 
-          <section className="order-3 lg:order-none">
+          <section id="bewertungen" className="order-3 scroll-mt-24 lg:order-none">
             <SectionTitle>Bewertungen</SectionTitle>
+            {showConsumptionFilter && (
+              <div className="scroll-row mb-3">
+                <Link href={`/shops/${id}#bewertungen`} scroll={false} className="pill" data-active={consumptionFilter === "all"}>
+                  Alle
+                </Link>
+                {CONSUMPTIONS.map((c) => (
+                  <Link
+                    key={c.key}
+                    href={`/shops/${id}?art=${c.key}#bewertungen`}
+                    scroll={false}
+                    className="pill"
+                    data-active={consumptionFilter === c.key}
+                  >
+                    {c.emoji} {c.label}
+                    <span className="text-ink/35">{consumptionCounts.get(c.key)}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
             {shop.ratings.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-ink/50">
                 Noch keine Bewertungen. Mach den Anfang! 🥙
               </p>
+            ) : listedRatings.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-ink/50">
+                Keine Bewertungen mit „{consumptionLabel(consumptionFilter)}“.
+              </p>
             ) : (
               <div className="space-y-3">
-                {shop.ratings.map((r) => (
+                {listedRatings.map((r) => (
                   <article key={r.id} className="card p-4 sm:p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -285,6 +329,7 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold">{r.user.name}</span>
                             <span className={r.kind === "veggie" ? "chip-veg" : "chip-meat"}>{kindLabel(r.kind)}</span>
+                            {consumptionLabel(r.consumption) && <span className="chip">{consumptionLabel(r.consumption)}</span>}
                           </div>
                           <div className="mt-0.5 flex items-center gap-1 text-xs text-ink/40">
                             <CalendarDays size={11} />
@@ -313,12 +358,16 @@ export default async function ShopDetailPage({ params }: { params: Promise<{ id:
                       </p>
                     )}
                     <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-                      {CATEGORIES.map((c) => (
-                        <div key={c.key} className="flex items-center justify-between text-sm">
-                          <span className="text-ink/55">{c.label}</span>
-                          <StarRating value={r[c.key]} size={14} />
-                        </div>
-                      ))}
+                      {CATEGORIES.map((c) => {
+                        const v = r[c.key];
+                        // Not rated for Mitnahme/Lieferung → left out.
+                        return v === null ? null : (
+                          <div key={c.key} className="flex items-center justify-between text-sm">
+                            <span className="text-ink/55">{c.label}</span>
+                            <StarRating value={v} size={14} />
+                          </div>
+                        );
+                      })}
                     </div>
                     {r.photos.length > 0 && (
                       <div className="mt-3 flex gap-2 overflow-x-auto">

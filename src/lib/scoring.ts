@@ -16,11 +16,42 @@ export type CategoryKey = (typeof CATEGORIES)[number]["key"];
 
 export type CategoryScores = Record<CategoryKey, number>;
 
-/** Overall score = weighted mean of the five category scores, rounded to 2 decimals. */
-export function computeOverall(s: CategoryScores): number {
-  const sum = CATEGORIES.reduce((acc, c) => acc + s[c.key] * c.weight, 0);
-  // Scores are halves, so the sum has at most two decimals; this only strips float noise.
-  return Math.round(Number((sum * 100).toFixed(6))) / 100;
+/**
+ * Categories that can be left unrated because you can't judge them without
+ * being in the shop (which ones, per way of eating: src/lib/consumption.ts).
+ * Geschmack, Preis-Leistung and Lage are always rated.
+ */
+export const OPTIONAL_CATEGORIES = ["service", "ambiente"] as const;
+export type OptionalCategoryKey = (typeof OPTIONAL_CATEGORIES)[number];
+
+/** Scores with possibly unrated (null) categories. */
+export type MaybeScores = Record<CategoryKey, number | null>;
+/** Scores as stored on a rating: only the optional categories can be null. */
+export type StoredScores = Omit<CategoryScores, OptionalCategoryKey> & Record<OptionalCategoryKey, number | null>;
+
+/** Effective weight of each rated category: the left-out ones' share goes to the rest in proportion. */
+export function effectiveWeights(rated: readonly CategoryKey[]): Partial<Record<CategoryKey, number>> {
+  const total = CATEGORIES.reduce((a, c) => a + (rated.includes(c.key) ? c.weight : 0), 0);
+  return Object.fromEntries(CATEGORIES.filter((c) => rated.includes(c.key)).map((c) => [c.key, c.weight / total]));
+}
+
+/**
+ * Overall score = weighted mean of the rated categories, rounded to 2 decimals.
+ * Null categories are left out and the remaining weights scaled up to 100 %,
+ * so with all five rated this is exactly 40/30/10/10/10.
+ */
+export function computeOverall(s: MaybeScores): number {
+  let sum = 0;
+  let weight = 0;
+  for (const c of CATEGORIES) {
+    const v = s[c.key];
+    if (v === null || v === undefined) continue;
+    sum += v * c.weight;
+    weight += c.weight;
+  }
+  if (weight === 0) throw new Error("computeOverall: no category rated");
+  // Strip float noise before rounding (e.g. 0.1 + 0.2).
+  return Math.round(Number(((sum / weight) * 100).toFixed(6))) / 100;
 }
 
 /** Average of a list of numbers, or null if empty. */

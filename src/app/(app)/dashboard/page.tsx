@@ -8,6 +8,7 @@ import { cityStats, rankGroups, rankShops } from "@/lib/stats";
 import { average, CATEGORIES, formatEuro, formatScore, type CategoryKey } from "@/lib/scoring";
 import { CHART, chartUserColors, MAX_CHART_RATERS, userColor } from "@/lib/chartTheme";
 import { topRaters } from "@/lib/raters";
+import { consumptionBreakdown } from "@/lib/consumption";
 import { EmptyState, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import DashboardCharts from "./DashboardCharts";
 
@@ -55,7 +56,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const catAvg = (pred: (r: (typeof ratings)[number]) => boolean) => {
     const rs = ratings.filter(pred);
-    return Object.fromEntries(CATEGORIES.map((c) => [c.key, average(rs.map((r) => r[c.key]))]));
+    return Object.fromEntries(CATEGORIES.map((c) => [c.key, average(rs.map((r) => r[c.key]).filter((v): v is number => v !== null))]));
   };
   const kindSeries = [
     ratings.some((r) => r.kind === "normal") && { key: "normal", name: "Normal 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
@@ -111,6 +112,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return { name: n, count: rs.length, avg: average(rs.map((r) => r.overall)), veggie: rs.filter((r) => r.kind === "veggie").length };
   });
 
+  const eaten = consumptionBreakdown(ratings);
+  const eatenStated = ratings.length - eaten.unset;
+
   const board = (label: string, key?: CategoryKey, kind?: "normal" | "veggie") => ({
     label,
     entries: (key ? rankShops(shops, "all", key) : rankShops(shops, kind)).slice(0, 3),
@@ -157,6 +161,32 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         scatter={scatter}
         monthly={monthly}
       />
+
+      {eatenStated > 0 && (
+        <section>
+          <SectionTitle>Vor Ort, Mitnahme, Lieferung</SectionTitle>
+          <div className="grid grid-cols-3 gap-3">
+            {eaten.stats.map((c) => (
+              <div key={c.key} className="card p-4">
+                <div className="text-sm text-ink/60">
+                  <span className="mr-1">{c.emoji}</span>
+                  {c.label}
+                </div>
+                <div className="mt-1 font-display text-2xl font-bold tabular-nums text-gold">{formatScore(c.avgOverall, 2)}</div>
+                <div className="text-xs text-ink/50">
+                  {c.count} {c.count === 1 ? "Bewertung" : "Bewertungen"}
+                  {c.avgPrice !== null && <> · Ø {formatEuro(c.avgPrice)}</>}
+                </div>
+              </div>
+            ))}
+          </div>
+          {eaten.unset > 0 && (
+            <p className="mt-2 text-xs text-ink/40">
+              {eaten.unset} {eaten.unset === 1 ? "Bewertung" : "Bewertungen"} ohne Angabe
+            </p>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section>

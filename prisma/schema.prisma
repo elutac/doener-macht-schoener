@@ -96,12 +96,13 @@ model Rating {
   shopId        String
   userId        String
   kind          String // "normal" | "veggie"
-  ambiente      Float
-  service       Float // "Service": Freundlichkeit & Wartezeit (was "freundlichkeit")
+  ambiente      Float? // null = not rated (Mitnahme/Lieferung), see SKIPPED_CATEGORIES in src/lib/consumption.ts
+  service       Float? // "Service": Freundlichkeit & Wartezeit (was "freundlichkeit"); null = not rated (Lieferung)
   lage          Float
   preisLeistung Float
   geschmack     Float
-  overall       Float // precomputed weighted mean, see computeOverall in src/lib/scoring.ts
+  overall       Float // precomputed weighted mean of the rated categories, see computeOverall in src/lib/scoring.ts
+  consumption   String? // "vor_ort" | "mitnahme" | "lieferung", null = not stated; see src/lib/consumption.ts
   priceEuro     Float?
   comment       String?
   visitedAt     DateTime @default(now())

@@ -28,7 +28,8 @@ describe(MIGRATION, () => {
   it("renames freundlichkeit to service and reweights stored overalls", async () => {
     cpSync("prisma/schema.prisma", schema);
     const all = readdirSync("prisma/migrations");
-    for (const m of all) if (m !== MIGRATION) cpSync(join("prisma/migrations", m), join(dir, "migrations", m), { recursive: true });
+    // Migrations up to (not including) this one, as the database looked before it.
+    for (const m of all) if (m < MIGRATION) cpSync(join("prisma/migrations", m), join(dir, "migrations", m), { recursive: true });
     prisma("migrate", "deploy");
 
     // Ratings as stored before the change, with the old equal-weight overall.
@@ -56,7 +57,7 @@ describe(MIGRATION, () => {
       }
     );
 
-    cpSync(join("prisma/migrations", MIGRATION), join(dir, "migrations", MIGRATION), { recursive: true });
+    for (const m of all) if (m >= MIGRATION) cpSync(join("prisma/migrations", m), join(dir, "migrations", m), { recursive: true });
     prisma("migrate", "deploy");
 
     const client = new PrismaClient({ datasourceUrl: url });
