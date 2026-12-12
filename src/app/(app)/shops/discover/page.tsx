@@ -15,10 +15,10 @@ export default async function DiscoverPage() {
       <PageHeader
         eyebrow="Automatisch"
         title="Läden finden"
-        subtitle="Dönerläden aus OpenStreetMap suchen und mit einem Tipp übernehmen."
+        subtitle="Alle Dönerläden einer Stadt aus OpenStreetMap finden und mit einem Tipp übernehmen."
         crumbs={[{ href: "/shops", label: "Läden" }]}
       />
-      <DiscoverClient cities={cities.map((c) => ({ name: c.name, lat: c.lat, lng: c.lng }))} />
+      <DiscoverClient cities={cities.map((c) => ({ name: c.name }))} />
     </div>
   );
 }

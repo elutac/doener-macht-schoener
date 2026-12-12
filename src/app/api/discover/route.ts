@@ -1,54 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { findDoenerPlaces, type SearchScope } from "@/lib/overpass";
+import { findDoenerPlaces } from "@/lib/overpass";
 import { findCityArea } from "@/lib/geocode";
 import { distanceKm } from "@/lib/geo";
 
-// Overpass can be slow when busy.
+// Overpass can be slow when busy or for big cities.
 export const maxDuration = 120;
 
-/**
- * Search OpenStreetMap for döner places, either around a point (`lat`, `lng`, `radius`)
- * or inside a whole city / district (`city=Dresden`).
- */
+/** Search OpenStreetMap for all döner places inside a city or district (`city=Dresden`). */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Bitte anmelden" }, { status: 401 });
 
-  const sp = req.nextUrl.searchParams;
-  const cityName = sp.get("city")?.trim().slice(0, 120);
-  let scope: SearchScope;
-  let lat: number;
-  let lng: number;
-  let area: { name: string; displayName: string; lat: number; lng: number } | null = null;
+  const cityName = req.nextUrl.searchParams.get("city")?.trim().slice(0, 120);
+  if (!cityName) return NextResponse.json({ error: "Stadt fehlt" }, { status: 400 });
 
-  if (cityName) {
-    let found;
-    try {
-      found = await findCityArea(cityName);
-    } catch {
-      return NextResponse.json({ error: "Ortssuche gerade nicht erreichbar" }, { status: 502 });
-    }
-    if (!found) {
-      return NextResponse.json({ error: `Keine Stadt „${cityName}“ gefunden.` }, { status: 404 });
-    }
-    scope = { kind: "area", areaId: found.areaId };
-    ({ lat, lng } = found);
-    area = { name: found.name, displayName: found.displayName, lat: found.lat, lng: found.lng };
-  } else {
-    lat = parseFloat(sp.get("lat") ?? "");
-    lng = parseFloat(sp.get("lng") ?? "");
-    const radius = Math.min(10000, Math.max(200, parseInt(sp.get("radius") ?? "1500", 10) || 1500));
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return NextResponse.json({ error: "Position fehlt" }, { status: 400 });
-    }
-    scope = { kind: "around", lat, lng, radius };
+  let area;
+  try {
+    area = await findCityArea(cityName);
+  } catch {
+    return NextResponse.json({ error: "Ortssuche gerade nicht erreichbar" }, { status: 502 });
+  }
+  if (!area) {
+    return NextResponse.json({ error: `Keine Stadt „${cityName}“ gefunden.` }, { status: 404 });
   }
 
   let places;
   try {
-    places = await findDoenerPlaces(scope);
+    places = await findDoenerPlaces(area.areaId);
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });
   }
@@ -65,11 +45,12 @@ export async function GET(req: NextRequest) {
             distanceKm(s, p) < 0.08 &&
             (norm(s.name).includes(norm(p.name)) || norm(p.name).includes(norm(s.name)))
         );
-      return { ...p, distance: distanceKm({ lat, lng }, p), existingShopId: existing?.id ?? null };
+      return { ...p, existingShopId: existing?.id ?? null };
     })
-    .sort((a, b) =>
-      area ? a.name.localeCompare(b.name, "de") : a.distance - b.distance
-    );
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
 
-  return NextResponse.json({ results, area });
+  return NextResponse.json({
+    results,
+    area: { name: area.name, displayName: area.displayName, lat: area.lat, lng: area.lng },
+  });
 }

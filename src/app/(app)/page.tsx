@@ -74,7 +74,7 @@ export default async function HomePage() {
           ))}
         </ol>
         <div className="mt-8 flex flex-wrap justify-center gap-2">
-          <Link href="/shops/discover" className="btn-primary px-6 py-3 text-base">📍 Läden in der Nähe finden</Link>
+          <Link href="/shops/discover" className="btn-primary px-6 py-3 text-base">🏙️ Dönerläden einer Stadt finden</Link>
           <Link href="/shops/new" className="btn px-6 py-3 text-base"><Plus size={18} /> Manuell anlegen</Link>
         </div>
       </div>

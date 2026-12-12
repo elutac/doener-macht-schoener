@@ -104,7 +104,7 @@ export default function ShopBrowser({
         action={
           canEdit && (
             <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/shops/discover" className="btn-primary">Läden in der Nähe finden</Link>
+              <Link href="/shops/discover" className="btn-primary">Dönerläden einer Stadt finden</Link>
               <Link href="/shops/new" className="btn">Manuell anlegen</Link>
             </div>
           )
