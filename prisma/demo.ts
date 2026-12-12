@@ -1,6 +1,6 @@
 /**
  * Demo data for local testing: fictional shops in Berlin, Hamburg and Leipzig
- * with ratings from both users. Run with `npm run seed:demo`.
+ * with ratings from every existing user. Run with `npm run seed:demo`.
  * Refuses to run if shops already exist (never touches real data).
  */
 import { PrismaClient } from "@prisma/client";
@@ -110,7 +110,7 @@ async function main() {
       }
     }
   }
-  console.log("Demo-Daten angelegt: 3 Städte, 14 Läden, Bewertungen von", users.map((u) => u.name).join(" & "));
+  console.log("Demo-Daten angelegt: 3 Städte, 14 Läden, Bewertungen von", users.map((u) => u.name).join(", "));
 }
 
 main()

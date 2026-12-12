@@ -11,7 +11,7 @@ let inviterId: string;
 
 beforeAll(async () => {
   const u = await prisma.user.create({
-    data: { name: "Elias", email: "elias@example.com", passwordHash: await bcrypt.hash("altpasswort", 4) },
+    data: { name: "Alex", email: "alex@example.com", passwordHash: await bcrypt.hash("altpasswort", 4) },
   });
   inviterId = u.id;
 });
@@ -77,10 +77,10 @@ describe("redeemInvite", () => {
 
   it("keeps the invite usable when the email is taken", async () => {
     const { token } = await inv.createInvite(inviterId);
-    await prisma.user.update({ where: { id: inviterId }, data: { email: "Elias@Example.com" } });
-    await expect(inv.redeemInvite(token, { ...account, email: "elias@example.com" }))
+    await prisma.user.update({ where: { id: inviterId }, data: { email: "Alex@Example.com" } });
+    await expect(inv.redeemInvite(token, { ...account, email: "alex@example.com" }))
       .rejects.toMatchObject({ status: 409, message: expect.stringContaining("E-Mail") });
-    await expect(inv.redeemInvite(token, { ...account, name: "Elias" }))
+    await expect(inv.redeemInvite(token, { ...account, name: "Alex" }))
       .rejects.toMatchObject({ status: 409, message: expect.stringContaining("Name") });
     expect(await inv.findOpenInvite(token)).not.toBeNull();
     await expect(inv.redeemInvite(token, account)).resolves.toMatchObject({ name: "Kemal" });

@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db";
 import { getShopAggregates } from "@/lib/shops";
 import { cityStats, rankGroups, rankShops } from "@/lib/stats";
 import { average, CATEGORIES, formatEuro, formatScore, type CategoryKey } from "@/lib/scoring";
-import { CHART, userColor } from "@/lib/chartTheme";
+import { CHART, chartUserColors, MAX_CHART_RATERS, userColor } from "@/lib/chartTheme";
+import { topRaters } from "@/lib/raters";
 import { EmptyState, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import DashboardCharts from "./DashboardCharts";
 
@@ -16,7 +17,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [allShops, allRatings, users] = await Promise.all([
     getShopAggregates(),
     prisma.rating.findMany({ include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { slug: true } } } } } }),
-    prisma.user.findMany({ select: { name: true } }),
+    prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { name: true } }),
   ]);
   const cityList = [...new Map(allShops.map((s) => [s.citySlug, s.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const shops = citySlug ? allShops.filter((s) => s.citySlug === citySlug) : allShops;
@@ -58,7 +59,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ratings.some((r) => r.kind === "veggie") && { key: "veggie", name: "Veggie 🥬", color: CHART.veggie, values: catAvg((r) => r.kind === "veggie") },
   ].filter(Boolean) as Array<{ key: string; name: string; color: string; values: Record<string, number | null> }>;
   const activeRaters = raterNames.filter((n) => ratings.some((r) => r.user.name === n));
-  const userSeries = activeRaters.map((n) => ({ key: n, name: n, color: userColor(n, raterNames), values: catAvg((r) => r.user.name === n) }));
+  const chartRaters = topRaters(activeRaters, (n) => ratings.filter((r) => r.user.name === n).length, MAX_CHART_RATERS);
+  const chartColors = chartUserColors(chartRaters, raterNames);
+  const userSeries = chartRaters.map((n) => ({ key: n, name: n, color: chartColors.get(n)!, values: catAvg((r) => r.user.name === n) }));
 
   const cityBars = rankGroups(cityStats(allShops))
     .filter((g) => g.score !== null)
@@ -83,7 +86,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     }
   }
 
-  // Where the raters disagree most (same shop + kind rated by 2 people).
+  // Where the raters disagree most (same shop + kind rated by 2+ people: highest vs. lowest).
   const pairs = new Map<string, typeof ratings>();
   for (const r of ratings) {
     const k = `${r.shop.id}:${r.kind}`;
@@ -146,6 +149,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         categories={[...CATEGORIES]}
         kindSeries={kindSeries}
         userSeries={userSeries}
+        userSeriesLimited={activeRaters.length > chartRaters.length}
         cityBars={citySlug ? [] : cityBars}
         scatter={scatter}
         monthly={monthly}

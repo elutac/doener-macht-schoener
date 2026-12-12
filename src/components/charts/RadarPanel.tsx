@@ -19,7 +19,7 @@ export interface RadarSeries {
   values: Record<string, number | null>;
 }
 
-/** Category radar for 1–2 series (kinds or raters). */
+/** Category radar for one or more series (kinds or raters, at most one per palette slot). */
 export default function RadarPanel({
   categories,
   series,

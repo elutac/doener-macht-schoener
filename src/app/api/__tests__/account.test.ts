@@ -34,20 +34,20 @@ function req(body: unknown) {
   });
 }
 
-let elias: { id: string; name: string; email: string; role: string };
+let alex: { id: string; name: string; email: string; role: string };
 
 beforeAll(async () => {
   const u = await prisma.user.create({
-    data: { name: "Elias", email: "Elias@Example.com", passwordHash: await bcrypt.hash("altpasswort", 4) },
+    data: { name: "Alex", email: "Alex@Example.com", passwordHash: await bcrypt.hash("altpasswort", 4) },
   });
-  elias = { id: u.id, name: u.name, email: u.email, role: u.role };
+  alex = { id: u.id, name: u.name, email: u.email, role: u.role };
 });
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  currentUser.value = elias;
+  currentUser.value = alex;
   await prisma.invite.deleteMany();
-  await prisma.user.deleteMany({ where: { id: { not: elias.id } } });
+  await prisma.user.deleteMany({ where: { id: { not: alex.id } } });
 });
 
 afterAll(async () => {
@@ -74,7 +74,7 @@ describe("invite API", () => {
   });
 
   it("revokes only unused invites", async () => {
-    const { id, token } = await createInvite(elias.id);
+    const { id, token } = await createInvite(alex.id);
     const ctx = { params: Promise.resolve({ id }) };
     expect((await revokeInvite(req({}), ctx)).status).toBe(200);
     expect((await revokeInvite(req({}), ctx)).status).toBe(404);
@@ -84,7 +84,7 @@ describe("invite API", () => {
 
 describe("POST /api/auth/invite", () => {
   it("creates the account, logs the new user in and burns the link", async () => {
-    const { token } = await createInvite(elias.id);
+    const { token } = await createInvite(alex.id);
     const body = { token, name: "Kemal", email: "Kemal@Example.com", password: "supergeheim" };
     const res = await redeem(req(body));
     expect(res.status).toBe(201);
@@ -96,7 +96,7 @@ describe("POST /api/auth/invite", () => {
   });
 
   it("validates input before touching the invite", async () => {
-    const { token } = await createInvite(elias.id);
+    const { token } = await createInvite(alex.id);
     const res = await redeem(req({ token, name: "Kemal", email: "k@example.com", password: "kurz" }));
     expect(res.status).toBe(400);
     expect((await redeem(req({ token: "bogus", name: "K", email: "k@example.com", password: "supergeheim" }))).status).toBe(410);
@@ -112,7 +112,7 @@ describe("POST /api/auth/password", () => {
   it("rejects a wrong current password", async () => {
     const res = await changePassword(req({ currentPassword: "falsch", newPassword: "neuespasswort" }));
     expect(res.status).toBe(403);
-    expect(await verifyCredentials("Elias@Example.com", "altpasswort")).not.toBeNull();
+    expect(await verifyCredentials("Alex@Example.com", "altpasswort")).not.toBeNull();
   });
 
   it("rejects a too short new password", async () => {
@@ -122,8 +122,8 @@ describe("POST /api/auth/password", () => {
   it("changes the password", async () => {
     const res = await changePassword(req({ currentPassword: "altpasswort", newPassword: "neuespasswort" }));
     expect(res.status).toBe(200);
-    expect(await verifyCredentials("Elias@Example.com", "altpasswort")).toBeNull();
+    expect(await verifyCredentials("Alex@Example.com", "altpasswort")).toBeNull();
     // Older mixed-case emails still log in, also when typed in lowercase.
-    expect(await verifyCredentials("elias@example.com", "neuespasswort")).toMatchObject({ name: "Elias" });
+    expect(await verifyCredentials("alex@example.com", "neuespasswort")).toMatchObject({ name: "Alex" });
   });
 });

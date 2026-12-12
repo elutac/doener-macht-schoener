@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Döner macht schöner",
     short_name: "Döner",
-    description: "Döner-Bewertungen von Elias & Johanna",
+    description: "Döner-Läden entdecken, bewerten und vergleichen",
     start_url: "/",
     display: "standalone",
     background_color: "#110f0c",

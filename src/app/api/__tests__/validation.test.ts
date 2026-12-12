@@ -23,7 +23,7 @@ import { POST as postShop } from "@/app/api/shops/route";
 import { PATCH as patchShop } from "@/app/api/shops/[id]/route";
 import { POST as postCity } from "@/app/api/cities/route";
 
-const user = { id: "u1", name: "Elias", email: "e@example.com", role: "admin" };
+const user = { id: "u1", name: "Alex", email: "e@example.com", role: "admin" };
 
 function req(body: unknown, method = "POST") {
   return new NextRequest("http://localhost/api/test", {

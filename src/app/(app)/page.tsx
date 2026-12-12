@@ -6,6 +6,7 @@ import { getShopAggregates } from "@/lib/shops";
 import { cityStats, rankGroups, rankShops } from "@/lib/stats";
 import { average, formatScore, kindLabel } from "@/lib/scoring";
 import { userColor } from "@/lib/chartTheme";
+import { ratingsHint } from "@/lib/raters";
 import ShopCard from "@/components/ShopCard";
 import { GroupRanking } from "@/components/Rankings";
 import { Medal, ScoreBadge, SectionTitle, StatTile } from "@/components/ui";
@@ -38,7 +39,7 @@ export default async function HomePage() {
       orderBy: { createdAt: "desc" },
       include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { name: true } } } } },
     }),
-    prisma.user.findMany({ select: { name: true, _count: { select: { ratings: true } } } }),
+    prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { name: true, _count: { select: { ratings: true } } } }),
     prisma.city.count(),
   ]);
   const raterNames = users.map((u) => u.name);
@@ -109,7 +110,7 @@ export default async function HomePage() {
       ) : (
         <header className="card relative animate-fade-up overflow-hidden p-6 sm:p-10">
           <div className="pointer-events-none absolute -right-8 -top-10 text-[10rem] leading-none opacity-10 sm:text-[14rem]">🥙</div>
-          <div className="eyebrow">Der Döner-Guide von {raterNames.join(" & ")}</div>
+          <div className="eyebrow">Der Döner-Guide</div>
           <h1 className="page-title mt-2 max-w-xl">Wo gibt&apos;s den besten Döner?</h1>
           <p className="mt-3 max-w-lg text-ink/60">
             {shops.length} Läden in {cityCount} {cityCount === 1 ? "Stadt" : "Städten"}, {totalRatings} ehrliche Bewertungen –
@@ -124,7 +125,7 @@ export default async function HomePage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Läden" value={shops.length} icon={<Store size={15} />} hint={`${shops.length - shops.filter((s) => s.ratingCount === 0).length} bewertet`} />
-        <StatTile label="Bewertungen" value={totalRatings} icon={<MessageSquare size={15} />} hint={users.map((u) => `${u.name} ${u._count.ratings}`).join(" · ")} />
+        <StatTile label="Bewertungen" value={totalRatings} icon={<MessageSquare size={15} />} hint={ratingsHint(users.map((u) => ({ name: u.name, count: u._count.ratings })))} />
         <StatTile label="Städte" value={cityCount} icon={<Building2 size={15} />} hint={cities[0] ? `Spitze: ${cities[0].name}` : undefined} />
         <StatTile label="Ø Score" value={formatScore(avg, 2)} icon={<Star size={15} />} hint="über alle Läden" />
       </div>

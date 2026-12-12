@@ -1,7 +1,7 @@
 # 🥙 Döner macht schöner
 
-Eine private Döner-Bewertungs-App für **Elias & Johanna**. Döner-Läden landen auf einer
-Karte und werden in **5 Kategorien** bewertet — **Ambiente, Freundlichkeit, Lage,
+Eine Döner-Bewertungs-App für dich und deine Leute — neue Mitglieder kommen per
+Einladungslink dazu. Döner-Läden landen auf einer Karte und werden in **5 Kategorien** bewertet — **Ambiente, Freundlichkeit, Lage,
 Preis-Leistung, Geschmack** — jeweils getaggt als **normal 🥩** oder **veggie 🥬**.
 Mit Foto-Uploads, Karte und coolen Dashboards.
 
@@ -17,7 +17,7 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 🔎 **Läden finden**: Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung
 - 📍 **Laden anlegen** mit Live-Adresssuche, „Mein Standort“, verschiebbarem Pin; Stadt & Stadtteil werden automatisch erkannt
 - 🗺️ **Karte** mit MapLibre GL + OpenFreeMap-Vektorkacheln (kostenlos, ohne API-Key), eigener dunkler Stil, Filter nach Stadt, Art und Mindestscore
-- 📊 **Statistik**: Radar Normal vs. Veggie, Bewerter-Vergleich, Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten
+- 📊 **Statistik**: Radar Normal vs. Veggie, Bewerter-Vergleich (beliebig viele Personen), Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten
 - 🎲 **„Wohin heute?“** — Zufallsauswahl, gewichtet nach Score
 - 📷 **Fotos** (mehrere pro Upload), Galerie mit Vollbild, Bildunterschriften bearbeiten & Löschen; beim Löschen von Bewertung oder Laden werden die Bilddateien mit entfernt
 - 📱 **Mobile-first**: Tab-Leiste unten, „In der Nähe“-Sortierung, Standort-Button auf Karten, Laden direkt per GPS anlegen, Wischgesten in der Fotogalerie, als App installierbar (Homescreen)
@@ -38,7 +38,7 @@ cp .env.example .env
 
 # 3. Datenbank migrieren + ersten Nutzer anlegen (fragt nach dem Passwort)
 npx prisma migrate dev
-npm run users -- create --name Elias --email elias@example.com
+npm run users -- create --name Alex --email alex@example.com
 
 # optional: Demo-Daten (3 Städte, 14 fiktive Läden) – nur in leerer DB
 npm run seed:demo
@@ -101,7 +101,7 @@ Beim Start läuft automatisch `prisma migrate deploy`. Danach ist die App unter
 **http://SERVER-IP:3000** erreichbar. Bei einer neuen, leeren DB legst du den ersten Nutzer an mit:
 
 ```bash
-docker compose exec app ./users.sh create --name Elias --email elias@example.com
+docker compose exec app ./users.sh create --name Alex --email alex@example.com
 ```
 
 ### 3. Betrieb
