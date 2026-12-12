@@ -19,6 +19,7 @@ model User {
   createdAt    DateTime @default(now())
 
   ratings        Rating[]
+  orderPresets   OrderPreset[]
   invitesCreated Invite[] @relation("InvitesCreated")
   invitedWith    Invite?  @relation("InviteUsed")
 }
@@ -86,6 +87,7 @@ model Shop {
   district District? @relation(fields: [districtId], references: [id], onDelete: SetNull)
   ratings  Rating[]
   photos   Photo[]
+  orderPresets OrderPreset[]
 
   @@index([cityId])
   @@index([districtId])
@@ -105,6 +107,12 @@ model Rating {
   consumption   String? // "vor_ort" | "mitnahme" | "lieferung", null = not stated; see src/lib/consumption.ts
   priceEuro     Float?
   comment       String?
+  // What was on the döner (optional), see src/lib/order.ts
+  orderFilling  String?
+  orderToppings String? // comma-separated keys; "" = recorded, nothing on it
+  orderSauces   String? // comma-separated keys
+  orderSpice    Int? // 0–3
+  orderNote     String?
   visitedAt     DateTime @default(now())
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -114,6 +122,27 @@ model Rating {
   photos Photo[]
 
   @@unique([shopId, userId, kind])
+}
+
+/// "Standardbestellung": prefills the order section of new ratings.
+/// shopId null = for all shops; a row with a shopId overrides it for that shop.
+model OrderPreset {
+  id            String   @id @default(cuid())
+  userId        String
+  shopId        String?
+  kind          String // "normal" | "veggie"
+  orderFilling  String?
+  orderToppings String?
+  orderSauces   String?
+  orderSpice    Int?
+  orderNote     String?
+  updatedAt     DateTime @updatedAt
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop Shop? @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, shopId, kind])
+  @@index([userId])
 }
 
 model Photo {
