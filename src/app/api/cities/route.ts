@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { cleanName, slugify } from "@/lib/slug";
+import { findOrCreateCity } from "@/lib/places";
+
+export async function GET() {
+  const cities = await prisma.city.findMany({
+    orderBy: { name: "asc" },
+    include: { districts: { orderBy: { name: "asc" } } },
+  });
+  return NextResponse.json({ cities });
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { name, lat, lng } = await req.json().catch(() => ({}));
+  if (typeof name !== "string" || !cleanName(name)) {
+    return NextResponse.json({ error: "Name erforderlich" }, { status: 400 });
+  }
+  const exists = await prisma.city.findUnique({ where: { slug: slugify(name) } });
+  if (exists) {
+    return NextResponse.json({ error: `${exists.name} gibt es schon`, city: exists }, { status: 409 });
+  }
+  const city = await findOrCreateCity(name, {
+    lat: typeof lat === "number" ? lat : null,
+    lng: typeof lng === "number" ? lng : null,
+  });
+  return NextResponse.json({ city }, { status: 201 });
+}

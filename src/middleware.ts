@@ -1,9 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
+/**
+ * Access model:
+ *  - All pages are public (read-only view) except the ones that create/edit data.
+ *  - Read-only API GETs are public; every mutating API call needs a session.
+ *    (Route handlers check the session again themselves.)
+ */
 const COOKIE_NAME = "doener_session";
 
-const PUBLIC_PATHS = ["/login", "/api/auth/login"];
+const AUTH_ONLY_PAGES = [/^\/shops\/new\/?$/, /^\/shops\/discover\/?$/, /^\/shops\/[^/]+\/edit\/?$/];
+const PUBLIC_API = [/^\/api\/auth\/(login|logout)$/];
+const PUBLIC_API_GET = [
+  /^\/api\/shops(\/[^/]+)?$/,
+  /^\/api\/cities$/,
+  /^\/api\/photos\/file\/[^/]+$/,
+];
 
 function secret(): Uint8Array {
   return new TextEncoder().encode(process.env.AUTH_SECRET ?? "");
@@ -21,30 +33,25 @@ async function isValid(token: string | undefined): Promise<boolean> {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const authed = () => isValid(req.cookies.get(COOKIE_NAME)?.value);
 
-  // Allow public paths and Next internals / static assets through.
-  if (
-    PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) ||
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/uploads") ||
-    pathname === "/favicon.ico"
-  ) {
-    return NextResponse.next();
-  }
-
-  const token = req.cookies.get(COOKIE_NAME)?.value;
-  if (await isValid(token)) return NextResponse.next();
-
-  // API routes get a 401; pages get redirected to login.
   if (pathname.startsWith("/api")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (PUBLIC_API.some((r) => r.test(pathname))) return NextResponse.next();
+    if (req.method === "GET" && PUBLIC_API_GET.some((r) => r.test(pathname))) return NextResponse.next();
+    if (await authed()) return NextResponse.next();
+    return NextResponse.json({ error: "Bitte anmelden" }, { status: 401 });
   }
-  const url = req.nextUrl.clone();
-  url.pathname = "/login";
-  url.searchParams.set("from", pathname);
-  return NextResponse.redirect(url);
+
+  if (AUTH_ONLY_PAGES.some((r) => r.test(pathname)) && !(await authed())) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("from", pathname + req.nextUrl.search);
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.webmanifest).*)"],
 };

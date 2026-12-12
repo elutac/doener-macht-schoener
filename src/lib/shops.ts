@@ -1,14 +1,21 @@
+import "server-only";
 import { prisma } from "@/lib/db";
-import { average, CATEGORIES } from "@/lib/scoring";
+import { average, CATEGORIES, type CategoryKey } from "@/lib/scoring";
 
 export interface ShopAggregate {
   id: string;
   name: string;
   address: string;
-  city: string | null;
   lat: number;
   lng: number;
   notes: string | null;
+  createdAt: string;
+  cityId: string;
+  cityName: string;
+  citySlug: string;
+  districtId: string | null;
+  districtName: string | null;
+  districtSlug: string | null;
   ratingCount: number;
   photoCount: number;
   firstPhoto: string | null;
@@ -16,51 +23,76 @@ export interface ShopAggregate {
   overallNormal: number | null;
   overallVeggie: number | null;
   avgPrice: number | null;
-  categories: Record<string, number | null>;
+  lastVisit: string | null;
+  categories: Record<CategoryKey, number | null>;
+  /** Average overall per rater name. */
+  byUser: Record<string, number>;
 }
 
+const shopInclude = {
+  ratings: { include: { user: { select: { name: true } } } },
+  photos: { orderBy: { createdAt: "desc" as const }, select: { filename: true } },
+  city: true,
+  district: true,
+} as const;
+
 type ShopWithRelations = Awaited<
-  ReturnType<typeof prisma.shop.findMany<{ include: { ratings: true; photos: true } }>>
+  ReturnType<typeof prisma.shop.findMany<{ include: typeof shopInclude }>>
 >[number];
 
 export function aggregateShop(shop: ShopWithRelations): ShopAggregate {
   const ratings = shop.ratings;
-  const overalls = ratings.map((r) => r.overall);
-  const normal = ratings.filter((r) => r.kind === "normal").map((r) => r.overall);
-  const veggie = ratings.filter((r) => r.kind === "veggie").map((r) => r.overall);
   const prices = ratings
     .map((r) => r.priceEuro)
     .filter((p): p is number => typeof p === "number");
 
-  const categories: Record<string, number | null> = {};
-  for (const c of CATEGORIES) {
-    categories[c.key] = average(
-      ratings.map((r) => r[c.key as keyof typeof r] as number)
-    );
-  }
+  const categories = {} as Record<CategoryKey, number | null>;
+  for (const c of CATEGORIES) categories[c.key] = average(ratings.map((r) => r[c.key]));
+
+  const byUserLists: Record<string, number[]> = {};
+  for (const r of ratings) (byUserLists[r.user.name] ??= []).push(r.overall);
+  const byUser: Record<string, number> = {};
+  for (const [n, list] of Object.entries(byUserLists)) byUser[n] = average(list)!;
+
+  const lastVisit = ratings.reduce<Date | null>(
+    (max, r) => (!max || r.visitedAt > max ? r.visitedAt : max),
+    null
+  );
 
   return {
     id: shop.id,
     name: shop.name,
     address: shop.address,
-    city: shop.city,
     lat: shop.lat,
     lng: shop.lng,
     notes: shop.notes,
+    createdAt: shop.createdAt.toISOString(),
+    cityId: shop.cityId,
+    cityName: shop.city.name,
+    citySlug: shop.city.slug,
+    districtId: shop.districtId,
+    districtName: shop.district?.name ?? null,
+    districtSlug: shop.district?.slug ?? null,
     ratingCount: ratings.length,
     photoCount: shop.photos.length,
     firstPhoto: shop.photos[0]?.filename ?? null,
-    overall: average(overalls),
-    overallNormal: average(normal),
-    overallVeggie: average(veggie),
+    overall: average(ratings.map((r) => r.overall)),
+    overallNormal: average(ratings.filter((r) => r.kind === "normal").map((r) => r.overall)),
+    overallVeggie: average(ratings.filter((r) => r.kind === "veggie").map((r) => r.overall)),
     avgPrice: average(prices),
+    lastVisit: lastVisit?.toISOString() ?? null,
     categories,
+    byUser,
   };
 }
 
-export async function getShopAggregates(): Promise<ShopAggregate[]> {
+export async function getShopAggregates(where?: {
+  cityId?: string;
+  districtId?: string;
+}): Promise<ShopAggregate[]> {
   const shops = await prisma.shop.findMany({
-    include: { ratings: true, photos: true },
+    where,
+    include: shopInclude,
     orderBy: { createdAt: "desc" },
   });
   return shops.map(aggregateShop);

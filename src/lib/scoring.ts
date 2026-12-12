@@ -1,25 +1,18 @@
 export const CATEGORIES = [
-  { key: "ambiente", label: "Ambiente" },
-  { key: "freundlichkeit", label: "Freundlichkeit" },
-  { key: "lage", label: "Lage" },
-  { key: "preisLeistung", label: "Preis-Leistung" },
-  { key: "geschmack", label: "Geschmack" },
+  { key: "geschmack", label: "Geschmack", short: "Geschmack", emoji: "😋" },
+  { key: "preisLeistung", label: "Preis-Leistung", short: "P/L", emoji: "💰" },
+  { key: "freundlichkeit", label: "Freundlichkeit", short: "Service", emoji: "😊" },
+  { key: "ambiente", label: "Ambiente", short: "Ambiente", emoji: "🛋️" },
+  { key: "lage", label: "Lage", short: "Lage", emoji: "📍" },
 ] as const;
 
 export type CategoryKey = (typeof CATEGORIES)[number]["key"];
 
-export interface CategoryScores {
-  ambiente: number;
-  freundlichkeit: number;
-  lage: number;
-  preisLeistung: number;
-  geschmack: number;
-}
+export type CategoryScores = Record<CategoryKey, number>;
 
 /** Overall score = mean of the five category scores, rounded to 2 decimals. */
 export function computeOverall(s: CategoryScores): number {
-  const sum =
-    s.ambiente + s.freundlichkeit + s.lage + s.preisLeistung + s.geschmack;
+  const sum = CATEGORIES.reduce((acc, c) => acc + s[c.key], 0);
   return Math.round((sum / CATEGORIES.length) * 100) / 100;
 }
 
@@ -32,7 +25,7 @@ export function average(nums: number[]): number | null {
 
 /** Map an overall score (1..5) to an emoji for map markers / badges. */
 export function scoreEmoji(score: number | null): string {
-  if (score === null) return "⚪";
+  if (score === null) return "🥙";
   if (score >= 4.5) return "🌟";
   if (score >= 3.5) return "😋";
   if (score >= 2.5) return "🙂";
@@ -40,19 +33,47 @@ export function scoreEmoji(score: number | null): string {
   return "🤢";
 }
 
-/** Map an overall score to a hex color for markers / bars (brand palette). */
+/** Short verbal verdict for a score. */
+export function scoreLabel(score: number | null): string {
+  if (score === null) return "Noch nicht bewertet";
+  if (score >= 4.5) return "Legendär";
+  if (score >= 4) return "Hervorragend";
+  if (score >= 3.5) return "Richtig gut";
+  if (score >= 2.5) return "Solide";
+  if (score >= 1.5) return "Naja";
+  return "Lieber nicht";
+}
+
+/** Map an overall score to a hex color for markers / bars. */
 export function scoreColor(score: number | null): string {
-  if (score === null) return "#6b7280";
-  if (score >= 4.5) return "#22c55e";
-  if (score >= 3.5) return "#84cc16";
-  if (score >= 2.5) return "#e8a13a";
-  if (score >= 1.5) return "#f97316";
-  return "#ef4444";
+  if (score === null) return "#7a7266";
+  if (score >= 4.5) return "#3fbf6a";
+  if (score >= 3.5) return "#9ccc3d";
+  if (score >= 2.5) return "#f0a63a";
+  if (score >= 1.5) return "#ef7a35";
+  return "#e5484d";
 }
 
 export const KINDS = ["normal", "veggie"] as const;
 export type Kind = (typeof KINDS)[number];
+export type KindFilter = "all" | Kind;
 
 export function kindLabel(kind: string): string {
   return kind === "veggie" ? "Veggie 🥬" : "Normal 🥩";
+}
+
+/** Score of a shop for a given kind filter. */
+export function scoreFor(
+  s: { overall: number | null; overallNormal: number | null; overallVeggie: number | null },
+  kind: KindFilter
+): number | null {
+  return kind === "normal" ? s.overallNormal : kind === "veggie" ? s.overallVeggie : s.overall;
+}
+
+export function formatScore(score: number | null, digits = 1): string {
+  return score === null ? "–" : score.toFixed(digits).replace(".", ",");
+}
+
+export function formatEuro(v: number | null): string {
+  return v === null ? "–" : `${v.toFixed(2).replace(".", ",")} €`;
 }

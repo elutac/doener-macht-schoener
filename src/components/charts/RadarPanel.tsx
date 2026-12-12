@@ -8,65 +8,56 @@ import {
   PolarRadiusAxis,
   ResponsiveContainer,
   Legend,
+  Tooltip,
 } from "recharts";
-import { CATEGORIES } from "@/lib/scoring";
-import { CHART } from "@/lib/chartTheme";
+import { CHART, tooltipStyle } from "@/lib/chartTheme";
 
-interface RadarPanelProps {
-  normal: Record<string, number | null>;
-  veggie: Record<string, number | null>;
-  hasNormal: boolean;
-  hasVeggie: boolean;
+export interface RadarSeries {
+  key: string;
+  name: string;
+  color: string;
+  values: Record<string, number | null>;
 }
 
+/** Category radar for 1–2 series (kinds or raters). */
 export default function RadarPanel({
-  normal,
-  veggie,
-  hasNormal,
-  hasVeggie,
-}: RadarPanelProps) {
-  const data = CATEGORIES.map((c) => ({
-    category: c.label,
-    normal: normal[c.key] ?? 0,
-    veggie: veggie[c.key] ?? 0,
-  }));
+  categories,
+  series,
+  height = 280,
+}: {
+  categories: Array<{ key: string; short: string }>;
+  series: RadarSeries[];
+  height?: number;
+}) {
+  const data = categories.map((c) => {
+    const row: Record<string, string | number> = { category: c.short };
+    for (const s of series) row[s.key] = s.values[c.key] ?? 0;
+    return row;
+  });
 
   return (
-    <div className="rounded-xl border border-doener-border bg-doener-card p-4">
-      <h3 className="mb-2 font-semibold text-doener-cream">Kategorien</h3>
-      <ResponsiveContainer width="100%" height={300}>
-        <RadarChart data={data} outerRadius="70%">
-          <PolarGrid stroke={CHART.grid} />
-          <PolarAngleAxis
-            dataKey="category"
-            tick={{ fill: CHART.muted, fontSize: 12 }}
+    <ResponsiveContainer width="100%" height={height}>
+      <RadarChart data={data} outerRadius="72%">
+        <PolarGrid stroke={CHART.grid} />
+        <PolarAngleAxis dataKey="category" tick={{ fill: CHART.muted, fontSize: 12 }} />
+        <PolarRadiusAxis domain={[0, 5]} tickCount={6} tick={false} axisLine={false} />
+        {series.map((s) => (
+          <Radar
+            key={s.key}
+            name={s.name}
+            dataKey={s.key}
+            stroke={s.color}
+            strokeWidth={2}
+            fill={s.color}
+            fillOpacity={0.18}
+            dot={{ r: 3, fill: s.color, stroke: CHART.surface, strokeWidth: 2 }}
           />
-          <PolarRadiusAxis
-            domain={[0, 5]}
-            tick={{ fill: CHART.muted, fontSize: 10 }}
-            axisLine={false}
-          />
-          {hasNormal && (
-            <Radar
-              name="Normal 🥩"
-              dataKey="normal"
-              stroke={CHART.normal}
-              fill={CHART.normal}
-              fillOpacity={0.25}
-            />
-          )}
-          {hasVeggie && (
-            <Radar
-              name="Veggie 🥬"
-              dataKey="veggie"
-              stroke={CHART.veggie}
-              fill={CHART.veggie}
-              fillOpacity={0.25}
-            />
-          )}
-          <Legend wrapperStyle={{ fontSize: 12, color: CHART.ink }} />
-        </RadarChart>
-      </ResponsiveContainer>
-    </div>
+        ))}
+        <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => v.toFixed(2).replace(".", ",")} />
+        {series.length > 1 && (
+          <Legend wrapperStyle={{ fontSize: 12, color: CHART.ink }} iconType="circle" />
+        )}
+      </RadarChart>
+    </ResponsiveContainer>
   );
 }

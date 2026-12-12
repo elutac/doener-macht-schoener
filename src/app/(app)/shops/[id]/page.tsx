@@ -1,207 +1,372 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CalendarDays, Clock, Globe, Navigation, Pencil, Phone, Trophy } from "lucide-react";
+import { prettyOpeningHours } from "@/lib/hours";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { aggregateShop } from "@/lib/shops";
-import { CATEGORIES, kindLabel, scoreColor, scoreEmoji } from "@/lib/scoring";
+import { getShopAggregates } from "@/lib/shops";
+import { rankOf } from "@/lib/stats";
+import {
+  CATEGORIES,
+  formatEuro,
+  formatScore,
+  kindLabel,
+  scoreLabel,
+  type Kind,
+} from "@/lib/scoring";
+import { photoUrl } from "@/lib/photos";
+import { distanceKm, formatDistance } from "@/lib/geo";
+import { CHART, userColor } from "@/lib/chartTheme";
 import StarRating from "@/components/StarRating";
-import RatingForm from "@/components/RatingForm";
+import RatingForm, { type ExistingRating } from "@/components/RatingForm";
 import RadarPanel from "@/components/charts/RadarPanel";
 import MiniMap from "@/components/MiniMap";
-import DeleteShopButton from "./DeleteShopButton";
+import PhotoGallery from "@/components/PhotoGallery";
+import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
+import { Breadcrumbs, CategoryBars, KindChips, LoginPrompt, ScoreRing, SectionTitle } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function ShopDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const shop = await prisma.shop.findUnique({ where: { id }, select: { name: true } });
+  return { title: shop?.name ?? "Laden" };
+}
+
+export default async function ShopDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
 
   const shop = await prisma.shop.findUnique({
     where: { id },
     include: {
-      ratings: { include: { user: true, photos: true }, orderBy: { visitedAt: "desc" } },
-      photos: { orderBy: { createdAt: "desc" } },
+      city: true,
+      district: true,
+      ratings: {
+        include: { user: { select: { name: true } }, photos: true },
+        orderBy: { visitedAt: "desc" },
+      },
+      photos: { orderBy: { createdAt: "desc" }, include: { rating: { include: { user: { select: { name: true } } } } } },
     },
   });
   if (!shop) notFound();
 
-  const agg = aggregateShop(shop as never);
+  const all = await getShopAggregates();
+  const agg = all.find((s) => s.id === id)!;
+  const cityShops = all.filter((s) => s.cityId === shop.cityId);
+  const districtShops = shop.districtId ? all.filter((s) => s.districtId === shop.districtId) : [];
 
-  // Per-kind category averages for the radar.
-  const catAvg = (kind: string) => {
-    const rs = shop.ratings.filter((r) => r.kind === kind);
+  const ranks = [
+    { label: "insgesamt", rank: rankOf(id, all), of: all.filter((s) => s.overall !== null).length, href: "/rankings" },
+    {
+      label: `in ${shop.city.name}`,
+      rank: rankOf(id, cityShops),
+      of: cityShops.filter((s) => s.overall !== null).length,
+      href: `/cities/${shop.city.slug}`,
+    },
+    ...(shop.district
+      ? [{
+          label: `in ${shop.district.name}`,
+          rank: rankOf(id, districtShops),
+          of: districtShops.filter((s) => s.overall !== null).length,
+          href: `/cities/${shop.city.slug}/${shop.district.slug}`,
+        }]
+      : []),
+  ].filter((r) => r.rank !== null);
+
+  const nearby = cityShops
+    .filter((s) => s.id !== id)
+    .map((s) => ({ ...s, km: distanceKm(shop, s) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, 4);
+
+  // Per-kind / per-user category averages for the radar.
+  const shopRatings = shop.ratings;
+  const catAvg = (pred: (r: (typeof shopRatings)[number]) => boolean) => {
+    const rs = shopRatings.filter(pred);
     const out: Record<string, number | null> = {};
-    for (const c of CATEGORIES) {
-      out[c.key] =
-        rs.length === 0
-          ? null
-          : Math.round(
-              (rs.reduce((a, r) => a + (r[c.key as keyof typeof r] as number), 0) /
-                rs.length) *
-                100
-            ) / 100;
-    }
+    for (const c of CATEGORIES)
+      out[c.key] = rs.length ? rs.reduce((a, r) => a + r[c.key], 0) / rs.length : null;
     return out;
   };
+  const raterNames = [...new Set(shop.ratings.map((r) => r.user.name))];
+  const kindSeries = [
+    agg.overallNormal !== null && { key: "normal", name: "Normal 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
+    agg.overallVeggie !== null && { key: "veggie", name: "Veggie 🥬", color: CHART.veggie, values: catAvg((r) => r.kind === "veggie") },
+  ].filter(Boolean) as Array<{ key: string; name: string; color: string; values: Record<string, number | null> }>;
+  const allRaters = (await prisma.user.findMany({ select: { name: true } })).map((u) => u.name);
 
-  // The current user's existing rating (for the form to pre-fill / edit).
-  const myRating = user
-    ? shop.ratings.find((r) => r.userId === user.id)
-    : undefined;
+  const mine = user ? shop.ratings.filter((r) => r.userId === user.id) : [];
+  const existing: Partial<Record<Kind, ExistingRating>> = {};
+  for (const r of mine) {
+    existing[r.kind as Kind] = {
+      id: r.id,
+      geschmack: r.geschmack,
+      preisLeistung: r.preisLeistung,
+      freundlichkeit: r.freundlichkeit,
+      ambiente: r.ambiente,
+      lage: r.lage,
+      priceEuro: r.priceEuro,
+      comment: r.comment,
+      visitedAt: r.visitedAt.toISOString(),
+    };
+  }
+  // Show the user's own rating first; otherwise start with their usual kind.
+  const roleKind: Kind = user?.role.includes("veggie") ? "veggie" : "normal";
+  const defaultKind: Kind =
+    existing[roleKind] || (!existing.normal && !existing.veggie)
+      ? roleKind
+      : existing.normal
+        ? "normal"
+        : "veggie";
+
+  const cover = shop.photos[0]?.filename;
+  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-doener-cream">{shop.name}</h1>
-          <p className="text-sm text-doener-cream/50">{shop.address}</p>
-          {shop.notes && (
-            <p className="mt-2 text-sm text-doener-cream/70">{shop.notes}</p>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <span
-            className="rounded-xl px-3 py-2 text-lg font-bold"
-            style={{
-              color: scoreColor(agg.overall),
-              background: `${scoreColor(agg.overall)}1a`,
-            }}
-          >
-            {agg.overall !== null ? agg.overall.toFixed(1) : "—"} {scoreEmoji(agg.overall)}
-          </span>
-          <DeleteShopButton shopId={shop.id} />
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-6">
-          {/* Existing ratings */}
-          <div className="space-y-3">
-            {shop.ratings.length === 0 && (
-              <p className="rounded-xl border border-dashed border-doener-border p-6 text-center text-sm text-doener-cream/50">
-                Noch keine Bewertungen — sei der Erste!
-              </p>
-            )}
-            {shop.ratings.map((r) => (
-              <div
-                key={r.id}
-                className="rounded-xl border border-doener-border bg-doener-card p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-doener-cream">
-                      {r.user.name}
-                    </span>
-                    <span
-                      className={`rounded px-2 py-0.5 text-xs ${
-                        r.kind === "veggie"
-                          ? "bg-doener-veggie/20 text-doener-veggie"
-                          : "bg-doener-meat/20 text-doener-meat"
-                      }`}
-                    >
-                      {kindLabel(r.kind)}
-                    </span>
+      {/* Hero */}
+      <section className="card relative overflow-hidden">
+        {cover && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photoUrl(cover)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 blur-[2px]" />
+            <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-card/50" />
+          </>
+        )}
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-8">
+          <div className="min-w-0 flex-1">
+            <Breadcrumbs
+              items={[
+                { href: "/shops", label: "Läden" },
+                { href: `/cities/${shop.city.slug}`, label: shop.city.name },
+                ...(shop.district ? [{ href: `/cities/${shop.city.slug}/${shop.district.slug}`, label: shop.district.name }] : []),
+              ]}
+            />
+            <h1 className="page-title break-words">{shop.name}</h1>
+            <p className="mt-1.5 text-sm text-ink/55">{shop.address}</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <KindChips normal={agg.overallNormal} veggie={agg.overallVeggie} />
+              {agg.avgPrice !== null && <span className="chip">Ø {formatEuro(agg.avgPrice)}</span>}
+              {ranks.map((r) => (
+                <Link key={r.label} href={r.href} className="chip hover:border-gold/50 hover:text-gold">
+                  <Trophy size={11} className="text-gold" /> #{r.rank} {r.label}
+                  <span className="text-ink/35">/{r.of}</span>
+                </Link>
+              ))}
+            </div>
+            {shop.notes && <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink/70">{shop.notes}</p>}
+            {(shop.openingHours || shop.phone || shop.website) && (
+              <div className="mt-4 flex flex-col gap-1.5 text-sm text-ink/65">
+                {shop.openingHours && (
+                  <div className="flex gap-2">
+                    <Clock size={15} className="mt-0.5 shrink-0 text-gold/70" />
+                    <div>{prettyOpeningHours(shop.openingHours).map((l) => <div key={l}>{l}</div>)}</div>
                   </div>
-                  <span className="font-bold text-doener-gold">
-                    {r.overall.toFixed(1)}
-                  </span>
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
-                  {CATEGORIES.map((c) => (
-                    <div key={c.key} className="flex justify-between">
-                      <span className="text-doener-cream/60">{c.label}</span>
-                      <StarRating
-                        value={r[c.key as keyof typeof r] as number}
-                        readOnly
-                        size={13}
-                      />
-                    </div>
-                  ))}
-                </div>
-                {r.priceEuro !== null && (
-                  <p className="mt-2 text-xs text-doener-cream/50">
-                    Preis: {r.priceEuro.toFixed(2)} €
-                  </p>
                 )}
-                {r.comment && (
-                  <p className="mt-2 text-sm italic text-doener-cream/70">
-                    „{r.comment}"
-                  </p>
+                {shop.phone && (
+                  <a href={`tel:${shop.phone.replace(/[^+\d]/g, "")}`} className="flex items-center gap-2 hover:text-gold">
+                    <Phone size={15} className="shrink-0 text-gold/70" /> {shop.phone}
+                  </a>
+                )}
+                {shop.website && (
+                  <a
+                    href={/^https?:\/\//.test(shop.website) ? shop.website : `https://${shop.website}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="flex items-center gap-2 truncate hover:text-gold"
+                  >
+                    <Globe size={15} className="shrink-0 text-gold/70" />
+                    <span className="truncate">{shop.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>
+                  </a>
                 )}
               </div>
-            ))}
+            )}
+            <div className="mt-5 flex flex-wrap gap-2">
+              {user && <a href="#bewerten" className="btn-primary">⭐ Bewerten</a>}
+              <a href={mapsUrl} target="_blank" rel="noreferrer" className="btn">
+                <Navigation size={15} /> Route
+              </a>
+              {user && (
+                <>
+                  <Link href={`/shops/${shop.id}/edit`} className="btn">
+                    <Pencil size={15} /> Bearbeiten
+                  </Link>
+                  <ConfirmDeleteButton
+                    url={`/api/shops/${shop.id}`}
+                    confirmText={`„${shop.name}“ mit allen Bewertungen und Fotos löschen?`}
+                    redirectTo="/shops"
+                  />
+                </>
+              )}
+            </div>
           </div>
-
-          {(agg.overallNormal !== null || agg.overallVeggie !== null) && (
-            <RadarPanel
-              normal={catAvg("normal")}
-              veggie={catAvg("veggie")}
-              hasNormal={agg.overallNormal !== null}
-              hasVeggie={agg.overallVeggie !== null}
-            />
-          )}
-        </div>
-
-        <div className="space-y-6">
-          <RatingForm
-            shopId={shop.id}
-            existing={
-              myRating
-                ? {
-                    kind: myRating.kind,
-                    ambiente: myRating.ambiente,
-                    freundlichkeit: myRating.freundlichkeit,
-                    lage: myRating.lage,
-                    preisLeistung: myRating.preisLeistung,
-                    geschmack: myRating.geschmack,
-                    priceEuro: myRating.priceEuro,
-                    comment: myRating.comment,
-                    visitedAt: myRating.visitedAt.toISOString(),
-                  }
-                : undefined
-            }
-          />
-
-          {shop.photos.length > 0 && (
-            <div className="rounded-xl border border-doener-border bg-doener-card p-4">
-              <h3 className="mb-3 font-semibold text-doener-cream">
-                Fotos ({shop.photos.length})
-              </h3>
-              <div className="grid grid-cols-3 gap-2">
-                {shop.photos.map((p) => (
-                  <a
-                    key={p.id}
-                    href={`/uploads/${p.filename}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <img
-                      src={`/uploads/${p.filename}`}
-                      alt={p.caption ?? shop.name}
-                      className="h-24 w-full rounded-lg object-cover"
-                    />
-                  </a>
-                ))}
+          <div className="flex items-center gap-4 border-t border-line pt-4 sm:flex-col sm:gap-1 sm:border-0 sm:pt-0">
+            <span className="sm:hidden"><ScoreRing score={agg.overall} size={84} /></span>
+            <span className="hidden sm:block"><ScoreRing score={agg.overall} size={124} /></span>
+            <div className="sm:text-center">
+              <div className="text-sm font-medium text-ink/70">{scoreLabel(agg.overall)}</div>
+              <div className="text-xs text-ink/40">
+                {agg.ratingCount} {agg.ratingCount === 1 ? "Bewertung" : "Bewertungen"}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Phones: one column in a useful order (columns use display:contents). */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[1.15fr_1fr] lg:items-start">
+        <div className="contents lg:block lg:space-y-6">
+          {agg.ratingCount > 0 && (
+            <section className="card order-1 p-5 sm:p-6 lg:order-none">
+              <SectionTitle>Kategorien</SectionTitle>
+              <CategoryBars values={agg.categories} />
+              {(kindSeries.length > 1 || raterNames.length > 1) && (
+                <div className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+                  {kindSeries.length > 1 && (
+                    <div>
+                      <div className="mb-1 text-xs font-medium uppercase tracking-wider text-ink/45">Normal vs. Veggie</div>
+                      <RadarPanel categories={[...CATEGORIES]} series={kindSeries} height={240} />
+                    </div>
+                  )}
+                  {raterNames.length > 1 && (
+                    <div>
+                      <div className="mb-1 text-xs font-medium uppercase tracking-wider text-ink/45">Bewerter im Vergleich</div>
+                      <RadarPanel
+                        categories={[...CATEGORIES]}
+                        series={raterNames.map((n) => ({
+                          key: n,
+                          name: n,
+                          color: userColor(n, allRaters),
+                          values: catAvg((r) => r.user.name === n),
+                        }))}
+                        height={240}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
           )}
 
-          <div className="overflow-hidden rounded-xl border border-doener-border">
-            <MiniMap
-              shop={{
-                id: shop.id,
-                name: shop.name,
-                lat: shop.lat,
-                lng: shop.lng,
-                overall: agg.overall,
-                city: shop.city,
-                firstPhoto: agg.firstPhoto,
-              }}
-            />
+          <section className="order-3 lg:order-none">
+            <SectionTitle>Bewertungen</SectionTitle>
+            {shop.ratings.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-ink/50">
+                Noch keine Bewertungen. Mach den Anfang! 🥙
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {shop.ratings.map((r) => (
+                  <article key={r.id} className="card p-4 sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-night"
+                          style={{ background: userColor(r.user.name, allRaters) }}
+                        >
+                          {r.user.name.slice(0, 1)}
+                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold">{r.user.name}</span>
+                            <span className={r.kind === "veggie" ? "chip-veg" : "chip-meat"}>{kindLabel(r.kind)}</span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1 text-xs text-ink/40">
+                            <CalendarDays size={11} />
+                            {r.visitedAt.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })}
+                            {r.priceEuro !== null && <> · {formatEuro(r.priceEuro)}</>}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="font-display text-2xl font-bold tabular-nums text-gold">{formatScore(r.overall)}</span>
+                    </div>
+                    {r.comment && (
+                      <p className="mt-3 border-l-2 border-gold/40 pl-3 text-sm italic leading-relaxed text-ink/75">
+                        {r.comment}
+                      </p>
+                    )}
+                    <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
+                      {CATEGORIES.map((c) => (
+                        <div key={c.key} className="flex items-center justify-between text-sm">
+                          <span className="text-ink/55">{c.label}</span>
+                          <StarRating value={r[c.key]} size={14} />
+                        </div>
+                      ))}
+                    </div>
+                    {r.photos.length > 0 && (
+                      <div className="mt-3 flex gap-2 overflow-x-auto">
+                        {r.photos.map((p) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={p.id} src={photoUrl(p.filename)} alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="contents lg:block lg:space-y-6">
+          <div className="order-2 lg:order-none">
+            {user ? (
+              <RatingForm shopId={shop.id} existing={existing} defaultKind={defaultKind} />
+            ) : (
+              <LoginPrompt from={`/shops/${shop.id}`} title="Selbst probiert?" />
+            )}
           </div>
+
+          <div className="order-4 lg:order-none">
+          <PhotoGallery
+            shopId={shop.id}
+            canEdit={!!user}
+            photos={shop.photos.map((p) => ({
+              id: p.id,
+              filename: p.filename,
+              caption: p.caption,
+              by: p.rating?.user.name ?? null,
+              date: p.createdAt.toISOString(),
+            }))}
+          />
+          </div>
+
+          <section className="card order-5 overflow-hidden lg:order-none">
+            <MiniMap
+              height={240}
+              interactive
+              highlightId={shop.id}
+              shops={[agg, ...nearby].map((s) => ({
+                id: s.id,
+                name: s.name,
+                lat: s.lat,
+                lng: s.lng,
+                overall: s.overall,
+                subtitle: s.districtName ?? s.cityName,
+                firstPhoto: s.firstPhoto,
+              }))}
+            />
+            {nearby.length > 0 && (
+              <div className="p-4">
+                <div className="mb-2 text-xs font-medium uppercase tracking-wider text-ink/45">In der Nähe</div>
+                <ul className="divide-y divide-line">
+                  {nearby.map((s) => (
+                    <li key={s.id}>
+                      <Link href={`/shops/${s.id}`} className="flex items-center justify-between gap-3 py-2 text-sm hover:text-gold">
+                        <span className="truncate">{s.name}</span>
+                        <span className="flex shrink-0 items-center gap-3 text-xs text-ink/45">
+                          {formatDistance(s.km)}
+                          <span className="w-8 text-right font-semibold text-ink/80">{formatScore(s.overall)}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         </div>
       </div>
     </div>

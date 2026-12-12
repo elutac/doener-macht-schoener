@@ -1,18 +1,14 @@
 import { getCurrentUser } from "@/lib/auth";
-import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 
-export default async function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
   return (
     <>
-      <Nav userName={user.name} />
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <Nav userName={user?.name ?? null} />
+      <main className="mx-auto max-w-6xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-5 sm:pt-10 lg:pb-16">
+        {children}
+      </main>
     </>
   );
 }

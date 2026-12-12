@@ -21,18 +21,54 @@ model User {
   ratings Rating[]
 }
 
-model Shop {
+model City {
   id        String   @id @default(cuid())
-  name      String
-  address   String
-  city      String?
-  lat       Float
-  lng       Float
-  notes     String?
+  name      String   @unique
+  slug      String   @unique
+  lat       Float?
+  lng       Float?
   createdAt DateTime @default(now())
 
-  ratings Rating[]
-  photos  Photo[]
+  districts District[]
+  shops     Shop[]
+}
+
+model District {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String
+  cityId    String
+  createdAt DateTime @default(now())
+
+  city  City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  shops Shop[]
+
+  @@unique([cityId, slug])
+}
+
+model Shop {
+  id         String   @id @default(cuid())
+  name       String
+  address    String
+  cityId     String
+  districtId String?
+  lat        Float
+  lng        Float
+  notes      String?
+  /// OpenStreetMap reference ("node/123") for shops imported via discovery.
+  osmId        String?  @unique
+  website      String?
+  phone        String?
+  openingHours String?
+  createdAt  DateTime @default(now())
+
+  city     City      @relation(fields: [cityId], references: [id])
+  district District? @relation(fields: [districtId], references: [id], onDelete: SetNull)
+  ratings  Rating[]
+  photos   Photo[]
+
+  @@index([cityId])
+  @@index([districtId])
 }
 
 model Rating {

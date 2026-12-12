@@ -1,55 +1,78 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ImagePlus, Loader2, Trash2, X } from "lucide-react";
 import StarRating from "@/components/StarRating";
-import { CATEGORIES, computeOverall, KINDS } from "@/lib/scoring";
+import {
+  CATEGORIES,
+  computeOverall,
+  formatScore,
+  KINDS,
+  scoreColor,
+  scoreLabel,
+  type CategoryScores,
+  type Kind,
+} from "@/lib/scoring";
 
-interface ExistingRating {
-  kind: string;
-  ambiente: number;
-  freundlichkeit: number;
-  lage: number;
-  preisLeistung: number;
-  geschmack: number;
+export interface ExistingRating extends CategoryScores {
+  id: string;
   priceEuro: number | null;
   comment: string | null;
   visitedAt: string;
 }
 
+const EMPTY: CategoryScores = { geschmack: 0, preisLeistung: 0, freundlichkeit: 0, ambiente: 0, lage: 0 };
+
+function today() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 export default function RatingForm({
   shopId,
   existing,
+  defaultKind = "normal",
 }: {
   shopId: string;
-  existing?: ExistingRating;
+  existing: Partial<Record<Kind, ExistingRating>>;
+  defaultKind?: Kind;
 }) {
   const router = useRouter();
-  const [kind, setKind] = useState<string>(existing?.kind ?? "normal");
-  const [scores, setScores] = useState<Record<string, number>>({
-    ambiente: existing?.ambiente ?? 0,
-    freundlichkeit: existing?.freundlichkeit ?? 0,
-    lage: existing?.lage ?? 0,
-    preisLeistung: existing?.preisLeistung ?? 0,
-    geschmack: existing?.geschmack ?? 0,
-  });
-  const [price, setPrice] = useState(existing?.priceEuro?.toString() ?? "");
-  const [comment, setComment] = useState(existing?.comment ?? "");
-  const [visitedAt, setVisitedAt] = useState(
-    (existing?.visitedAt ?? new Date().toISOString()).slice(0, 10)
-  );
-  const [file, setFile] = useState<File | null>(null);
+  const [kind, setKind] = useState<Kind>(defaultKind);
+  const current = existing[kind];
+  const [scores, setScores] = useState<CategoryScores>(EMPTY);
+  const [price, setPrice] = useState("");
+  const [comment, setComment] = useState("");
+  const [visitedAt, setVisitedAt] = useState(today());
+  const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
-  const overall = computeOverall(scores as never);
-  const complete = Object.values(scores).every((v) => v > 0);
+  // Load the user's rating for the selected kind (or reset for a fresh one).
+  useEffect(() => {
+    const r = existing[kind];
+    setScores(r ? { geschmack: r.geschmack, preisLeistung: r.preisLeistung, freundlichkeit: r.freundlichkeit, ambiente: r.ambiente, lage: r.lage } : EMPTY);
+    setPrice(r?.priceEuro != null ? String(r.priceEuro) : "");
+    setComment(r?.comment ?? "");
+    setVisitedAt(r ? r.visitedAt.slice(0, 10) : today());
+    setFiles([]);
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, existing[kind]?.id]);
+
+  const complete = CATEGORIES.every((c) => scores[c.key] > 0);
+  const overall = complete ? computeOverall(scores) : null;
+  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!complete) {
-      setError("Bitte alle Kategorien bewerten.");
-      return;
+    if (!complete) return setError("Bitte alle fünf Kategorien bewerten.");
+    const parsedPrice = price.trim() ? parseFloat(price.replace(",", ".")) : null;
+    if (parsedPrice !== null && (Number.isNaN(parsedPrice) || parsedPrice < 0)) {
+      return setError("Preis ist ungültig.");
     }
     setSaving(true);
     setError(null);
@@ -61,146 +84,188 @@ export default function RatingForm({
         shopId,
         kind,
         ...scores,
-        priceEuro: price ? parseFloat(price) : undefined,
+        priceEuro: parsedPrice,
         comment,
-        visitedAt: new Date(visitedAt).toISOString(),
+        visitedAt: new Date(`${visitedAt}T12:00:00`).toISOString(),
       }),
     });
-
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       setError(data.error ?? "Speichern fehlgeschlagen");
       setSaving(false);
       return;
     }
-
     const { rating } = await res.json();
 
-    if (file) {
+    if (files.length) {
       const fd = new FormData();
-      fd.append("file", file);
+      files.forEach((f) => fd.append("file", f));
       fd.append("shopId", shopId);
       fd.append("ratingId", rating.id);
-      await fetch("/api/photos", { method: "POST", body: fd });
+      const up = await fetch("/api/photos", { method: "POST", body: fd });
+      if (!up.ok) {
+        const data = await up.json().catch(() => ({}));
+        setError(`Bewertung gespeichert, aber Foto-Upload fehlgeschlagen: ${data.error ?? up.status}`);
+      }
     }
 
+    setFiles([]);
+    setSaving(false);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2500);
+    router.refresh();
+  }
+
+  async function remove() {
+    if (!current || !confirm(`Deine ${kind === "veggie" ? "Veggie" : "Normal"}-Bewertung löschen?`)) return;
+    setSaving(true);
+    await fetch(`/api/ratings/${current.id}`, { method: "DELETE" });
     setSaving(false);
     router.refresh();
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="space-y-5 rounded-xl border border-doener-border bg-doener-card p-5"
-    >
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-doener-cream">
-          {existing ? "Bewertung bearbeiten" : "Bewerten"}
+    <form onSubmit={submit} id="bewerten" className="card scroll-mt-24 space-y-5 p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-lg font-semibold">
+          {current ? "Deine Bewertung" : "Jetzt bewerten"}
         </h3>
-        <div className="flex rounded-lg border border-doener-border p-0.5">
+        <div className="segmented">
           {KINDS.map((k) => (
             <button
               key={k}
               type="button"
+              data-active={kind === k}
               onClick={() => setKind(k)}
-              className={`rounded-md px-3 py-1 text-sm ${
-                kind === k
-                  ? k === "veggie"
-                    ? "bg-doener-veggie text-doener-bg"
-                    : "bg-doener-meat text-doener-cream"
-                  : "text-doener-cream/60"
-              }`}
+              className={kind === k ? (k === "veggie" ? "!text-veg" : "!text-meat") : ""}
             >
-              {k === "veggie" ? "Veggie 🥬" : "Normal 🥩"}
+              {k === "veggie" ? "🥬 Veggie" : "🥩 Normal"}
+              {existing[k] && <span className="ml-1 text-[10px] opacity-60">✓</span>}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-1">
         {CATEGORIES.map((c) => (
-          <div key={c.key} className="flex items-center justify-between">
-            <span className="text-sm text-doener-cream/80">{c.label}</span>
-            <div className="flex items-center gap-3">
+          <div key={c.key} className="-mx-2 flex items-center justify-between gap-2 rounded-xl px-2 py-2 hover:bg-raised/60">
+            <span className="whitespace-nowrap text-sm text-ink/80">
+              <span className="mr-1.5">{c.emoji}</span>
+              {c.label}
+            </span>
+            <div className="flex items-center gap-2">
               <StarRating
                 value={scores[c.key]}
-                onChange={(v) => setScores((s) => ({ ...s, [c.key]: v }))}
+                onChange={(val) => setScores((s) => ({ ...s, [c.key]: val }))}
+                size={24}
+                label={c.label}
               />
-              <span className="w-8 text-right text-sm text-doener-cream/50">
-                {scores[c.key] > 0 ? scores[c.key].toFixed(1) : "—"}
+              <span className="w-7 text-right text-sm font-semibold tabular-nums text-ink/60">
+                {scores[c.key] > 0 ? formatScore(scores[c.key]) : "–"}
               </span>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="flex items-center justify-between rounded-lg bg-doener-bg px-4 py-3">
-        <span className="text-sm text-doener-cream/70">Gesamt</span>
-        <span className="text-xl font-bold text-doener-gold">
-          {complete ? overall.toFixed(2) : "—"}
+      <div
+        className="flex items-center justify-between rounded-2xl px-4 py-3 transition-colors"
+        style={{ background: `${scoreColor(overall)}14`, boxShadow: `inset 0 0 0 1px ${scoreColor(overall)}33` }}
+      >
+        <div>
+          <div className="text-xs uppercase tracking-wider text-ink/50">Gesamt</div>
+          <div className="text-sm text-ink/70">{overall === null ? "Alle Kategorien ausfüllen" : scoreLabel(overall)}</div>
+        </div>
+        <span className="font-display text-3xl font-bold tabular-nums" style={{ color: scoreColor(overall) }}>
+          {overall === null ? "–" : formatScore(overall, 2)}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="mb-1 block text-xs text-doener-cream/60">
-            Preis (€)
-          </label>
+          <label className="label" htmlFor="price">Preis (€)</label>
           <input
-            type="number"
-            step="0.10"
+            id="price"
+            inputMode="decimal"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
-            placeholder="7.50"
-            className="w-full rounded-md border border-doener-border bg-doener-bg px-3 py-2 text-sm text-doener-cream outline-none focus:border-doener-gold"
+            placeholder="7,50"
+            className="input"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-doener-cream/60">
-            Besucht am
-          </label>
+          <label className="label" htmlFor="visited">Besucht am</label>
           <input
+            id="visited"
             type="date"
             value={visitedAt}
+            max={today()}
             onChange={(e) => setVisitedAt(e.target.value)}
-            className="w-full rounded-md border border-doener-border bg-doener-bg px-3 py-2 text-sm text-doener-cream outline-none focus:border-doener-gold"
+            className="input"
           />
         </div>
       </div>
 
       <div>
-        <label className="mb-1 block text-xs text-doener-cream/60">
-          Kommentar
-        </label>
+        <label className="label" htmlFor="comment">Kommentar</label>
         <textarea
+          id="comment"
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           rows={2}
-          className="w-full rounded-md border border-doener-border bg-doener-bg px-3 py-2 text-sm text-doener-cream outline-none focus:border-doener-gold"
+          placeholder="Soße top, Brot etwas trocken…"
+          className="input"
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-xs text-doener-cream/60">
-          Foto (optional)
-        </label>
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="w-full text-sm text-doener-cream/70 file:mr-3 file:rounded-md file:border-0 file:bg-doener-border file:px-3 file:py-1.5 file:text-doener-cream"
-        />
+        <span className="label">Fotos</span>
+        <div className="flex flex-wrap gap-2">
+          {previews.map((src, i) => (
+            <div key={src} className="relative h-16 w-16 overflow-hidden rounded-xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt="" className="h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setFiles((f) => f.filter((_, j) => j !== i))}
+                className="absolute right-0.5 top-0.5 rounded-full bg-night/80 p-0.5"
+                aria-label="Foto entfernen"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          ))}
+          <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-line text-ink/40 transition hover:border-gold/50 hover:text-gold">
+            <ImagePlus size={18} />
+            <span className="text-[10px]">Hinzufügen</span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const list = Array.from(e.target.files ?? []);
+                setFiles((f) => [...f, ...list].slice(0, 8));
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </div>
       </div>
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="w-full rounded-md bg-doener-gold py-2 font-semibold text-doener-bg hover:opacity-90 disabled:opacity-50"
-      >
-        {saving ? "Speichern…" : existing ? "Aktualisieren" : "Bewertung speichern"}
-      </button>
+      <div className="flex gap-2">
+        <button type="submit" disabled={saving} className="btn-primary flex-1 py-2.5">
+          {saving && <Loader2 size={16} className="animate-spin" />}
+          {saved ? "Gespeichert ✓" : current ? "Bewertung aktualisieren" : "Bewertung speichern"}
+        </button>
+        {current && (
+          <button type="button" onClick={remove} disabled={saving} className="btn-danger" title="Bewertung löschen">
+            <Trash2 size={16} />
+          </button>
+        )}
+      </div>
     </form>
   );
 }

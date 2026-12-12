@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db";
@@ -68,6 +69,13 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   } catch {
     return null;
   }
+}
+
+/** For pages that edit data: redirect guests to the login page. */
+export async function requireUser(from: string): Promise<SessionUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?from=${encodeURIComponent(from)}`);
+  return user;
 }
 
 export { COOKIE_NAME };

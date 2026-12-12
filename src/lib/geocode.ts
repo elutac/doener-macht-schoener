@@ -1,47 +1,83 @@
 export interface GeocodeResult {
   displayName: string;
+  /** Short "Street 12" form for display. */
+  shortAddress: string;
   lat: number;
   lng: number;
   city?: string;
+  district?: string;
+  postcode?: string;
 }
 
-/**
- * Geocode a free-form address via the OpenStreetMap Nominatim API (no key).
- * Respects Nominatim usage policy by sending a descriptive User-Agent.
- */
+const HEADERS = {
+  "User-Agent": "doener-macht-schoener/0.2 (personal doener rating app)",
+  "Accept-Language": "de,en",
+};
+
+// Nominatim usage policy: max. 1 request per second → serialise our calls.
+let queue: Promise<unknown> = Promise.resolve();
+let lastCall = 0;
+function nominatimFetch(url: URL): Promise<Response> {
+  const run = async () => {
+    const wait = lastCall + 1100 - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastCall = Date.now();
+    return fetch(url, { headers: HEADERS, next: { revalidate: 60 * 60 * 24 } });
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => {});
+  return p;
+}
+
+interface NominatimItem {
+  display_name: string;
+  lat: string;
+  lon: string;
+  address?: Record<string, string>;
+}
+
+function toResult(d: NominatimItem): GeocodeResult {
+  const a = d.address ?? {};
+  const street = [a.road ?? a.pedestrian ?? a.square, a.house_number].filter(Boolean).join(" ");
+  const city = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county;
+  // Nominatim names districts differently per country / city size.
+  const district = a.suburb ?? a.city_district ?? a.borough ?? a.quarter ?? a.neighbourhood;
+  return {
+    displayName: d.display_name,
+    shortAddress: [street, a.postcode && city ? `${a.postcode} ${city}` : city]
+      .filter(Boolean)
+      .join(", ") || d.display_name,
+    lat: parseFloat(d.lat),
+    lng: parseFloat(d.lon),
+    city,
+    district: district && district !== city ? district : undefined,
+    postcode: a.postcode,
+  };
+}
+
+/** Forward geocoding via OpenStreetMap Nominatim (no key needed). */
 export async function geocode(query: string): Promise<GeocodeResult[]> {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", query);
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("addressdetails", "1");
-  url.searchParams.set("limit", "5");
-
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "doener-macht-schoener/0.1 (personal doener rating app)",
-      "Accept-Language": "de,en",
-    },
-    // Cache identical lookups for a day to be polite to Nominatim.
-    next: { revalidate: 60 * 60 * 24 },
-  });
-
+  url.searchParams.set("limit", "6");
+  const res = await nominatimFetch(url);
   if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
+  return ((await res.json()) as NominatimItem[]).map(toResult);
+}
 
-  const data = (await res.json()) as Array<{
-    display_name: string;
-    lat: string;
-    lon: string;
-    address?: Record<string, string>;
-  }>;
-
-  return data.map((d) => ({
-    displayName: d.display_name,
-    lat: parseFloat(d.lat),
-    lng: parseFloat(d.lon),
-    city:
-      d.address?.city ??
-      d.address?.town ??
-      d.address?.village ??
-      d.address?.municipality,
-  }));
+/** Reverse geocoding: coordinates → address, city, district. */
+export async function reverseGeocode(lat: number, lng: number): Promise<GeocodeResult | null> {
+  const url = new URL("https://nominatim.openstreetmap.org/reverse");
+  url.searchParams.set("lat", String(lat));
+  url.searchParams.set("lon", String(lng));
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("zoom", "18");
+  const res = await nominatimFetch(url);
+  if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
+  const data = (await res.json()) as NominatimItem & { error?: string };
+  if (data.error) return null;
+  return { ...toResult(data), lat, lng };
 }

@@ -7,17 +7,20 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 
 ## Features
 
-- 🔐 **Login** für zwei Nutzer (Elias & Johanna), Session per httpOnly-Cookie
+- 🌍 **Öffentliche Ansicht** — Rankings, Läden, Städte, Karte und Statistik sind ohne Login lesbar
+- 🔐 **Login** für Elias & Johanna zum Anlegen, Bewerten, Fotografieren und Verwalten (Session per httpOnly-Cookie, Login-Bremse gegen Passwort-Raten)
 - ⭐ **Bewerten** in 5 Kategorien mit halben Sternen (1–5), Gesamt = Mittelwert
-- 🥩🥬 **Normal/Veggie-Tag** pro Bewertung — beide dürfen alles bewerten
-- 📍 **Karte** (OpenStreetMap/Leaflet), Adresssuche via Nominatim, Marker nach Score gefärbt
-- 📊 **Dashboards** (Recharts): Radar, Rangliste, Preis-vs-Bewertung, Zeitverlauf, Leaderboards
-- 📷 **Foto-Uploads** pro Bewertung/Laden
+- 🥩🥬 **Normal/Veggie** pro Bewertung — jede Person kann pro Laden je eine Normal- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
+- 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen
+- 🏆 **Rankings** auf drei Ebenen: **insgesamt**, **pro Stadt** und **pro Stadtteil** — filterbar nach Normal/Veggie und Kategorie
+- 🔎 **Läden finden**: Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung
+- 📍 **Laden anlegen** mit Live-Adresssuche, „Mein Standort“, verschiebbarem Pin; Stadt & Stadtteil werden automatisch erkannt
+- 🗺️ **Karte** mit MapLibre GL + OpenFreeMap-Vektorkacheln (kostenlos, ohne API-Key), eigener dunkler Stil, Filter nach Stadt, Art und Mindestscore
+- 📊 **Statistik**: Radar Normal vs. Veggie, Bewerter-Vergleich, Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten
+- 🎲 **„Wohin heute?“** — Zufallsauswahl, gewichtet nach Score
+- 📷 **Fotos** (mehrere pro Upload), Galerie mit Vollbild & Löschen
+- 📱 **Mobile-first**: Tab-Leiste unten, „In der Nähe“-Sortierung, Standort-Button auf Karten, Laden direkt per GPS anlegen, Wischgesten in der Fotogalerie, als App installierbar (Homescreen)
 - 🐳 **Docker**-ready für Self-Hosting auf einem VPS
-
-## Tech-Stack
-
-Next.js 15 (App Router, TypeScript) · Prisma + SQLite · Tailwind CSS · react-leaflet · Recharts · JWT-Auth (`jose` + `bcryptjs`)
 
 ---
 
@@ -36,11 +39,14 @@ cp .env.example .env
 npx prisma migrate dev
 npm run seed
 
+# optional: Demo-Daten (3 Städte, 14 fiktive Läden) – nur in leerer DB
+npm run seed:demo
+
 # 4. Dev-Server
 npm run dev
 ```
 
-App läuft auf **http://localhost:3000**. Login mit den Seed-Credentials aus `.env`:
+App läuft auf **http://localhost:3000** (öffentlich lesbar). Zum Bearbeiten anmelden unter `/login` mit den Seed-Credentials aus `.env`:
 
 | Nutzer  | E-Mail                | Passwort (Default) |
 |---------|-----------------------|--------------------|
@@ -117,12 +123,12 @@ auf deine Domain zeigen lassen.
 src/
   app/
     (auth)/login/        Login-Seite (ohne Nav)
-    (app)/               geschützte App: Shop-Liste, /map, /dashboard, /shops/[id], /shops/new
-    api/                 shops · ratings · photos · geocode · auth
+    (app)/               geschützte App: Übersicht, /shops, /cities, /rankings, /map, /dashboard
+    api/                 shops · cities · districts · ratings · photos · geocode · auth
   components/            StarRating, MapView/MiniMap, RatingForm, charts/…
-  lib/                   db · auth · geocode · scoring · shops · chartTheme
-  middleware.ts          Auth-Guard für Seiten + API
-prisma/                  schema.prisma · migrations · seed.ts
+  lib/                   db · auth · geocode · scoring · shops · stats · places · chartTheme
+  middleware.ts          Zugriff: Seiten & GET-APIs öffentlich, Anlegen/Bearbeiten/Löschen nur mit Login
+prisma/                  schema.prisma · migrations · seed.ts · demo.ts
 public/uploads/          Foto-Uploads (Volume)
 Dockerfile               Multi-Stage, Next.js standalone
 docker-compose.yml       app + 2 Volumes
@@ -134,6 +140,14 @@ docker-compose.yml       app + 2 Volumes
 npm run dev        # Dev-Server
 npm run build      # prisma generate && next build
 npm run seed       # Nutzer seeden (idempotent)
+npm run seed:demo  # Demo-Daten (nur wenn noch keine Läden existieren)
 npx prisma studio  # DB im Browser inspizieren
 npx tsc --noEmit   # Typecheck
 ```
+
+## Hinweise zum Update (Städte & Stadtteile)
+
+Die Migration `cities_districts` übernimmt bestehende Daten automatisch: Jeder bisherige
+Freitext-Stadtname wird zu einer Stadt, Läden ohne Stadt landen in „Unbekannt“ (umbenennbar).
+Fotos werden über `/api/photos/file/…` ausgeliefert, damit nachträglich hochgeladene Bilder
+auch im Standalone-Docker-Build funktionieren.

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Loader2 } from "lucide-react";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -18,53 +19,35 @@ export default function LoginForm() {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: email.trim(), password }),
     });
-    setLoading(false);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       setError(data.error ?? "Anmeldung fehlgeschlagen");
+      setLoading(false);
       return;
     }
-    router.push(params.get("from") ?? "/");
+    // Only allow same-site relative redirects.
+    const from = params.get("from");
+    router.replace(from && from.startsWith("/") && !from.startsWith("//") ? from : "/");
     router.refresh();
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="space-y-4 rounded-xl border border-doener-border bg-doener-card p-6"
-    >
+    <form onSubmit={submit} className="card space-y-4 p-6">
       <div>
-        <label className="mb-1 block text-sm text-doener-cream/70">E-Mail</label>
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          autoFocus
-          className="w-full rounded-md border border-doener-border bg-doener-bg px-3 py-2 text-doener-cream outline-none focus:border-doener-gold"
-          placeholder="elias@doener.local"
-        />
+        <label className="label" htmlFor="email">E-Mail</label>
+        <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus
+          autoComplete="username" className="input" placeholder="name@beispiel.de" />
       </div>
       <div>
-        <label className="mb-1 block text-sm text-doener-cream/70">Passwort</label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          className="w-full rounded-md border border-doener-border bg-doener-bg px-3 py-2 text-doener-cream outline-none focus:border-doener-gold"
-          placeholder="••••••••"
-        />
+        <label className="label" htmlFor="pw">Passwort</label>
+        <input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required
+          autoComplete="current-password" className="input" placeholder="••••••••" />
       </div>
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full rounded-md bg-doener-gold py-2 font-semibold text-doener-bg transition-opacity hover:opacity-90 disabled:opacity-50"
-      >
-        {loading ? "Anmelden…" : "Anmelden"}
+      {error && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+      <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+        {loading && <Loader2 size={16} className="animate-spin" />} Anmelden
       </button>
     </form>
   );

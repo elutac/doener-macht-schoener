@@ -2,61 +2,166 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import {
+  BarChart3,
+  Building2,
+  Home,
+  LogIn,
+  LogOut,
+  Map,
+  Plus,
+  Store,
+  Trophy,
+} from "lucide-react";
 
 const LINKS = [
-  { href: "/", label: "Läden" },
-  { href: "/map", label: "Karte" },
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/shops/new", label: "+ Laden" },
+  { href: "/", label: "Start", long: "Übersicht", icon: Home },
+  { href: "/shops", label: "Läden", long: "Läden", icon: Store },
+  { href: "/rankings", label: "Ranking", long: "Rankings", icon: Trophy },
+  { href: "/cities", label: "Städte", long: "Städte", icon: Building2 },
+  { href: "/map", label: "Karte", long: "Karte", icon: Map },
+  { href: "/dashboard", label: "Statistik", long: "Statistik", icon: BarChart3 },
 ];
 
-export default function Nav({ userName }: { userName: string }) {
+const MOBILE = ["/", "/shops", "/rankings", "/map"];
+
+function isActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  if (href === "/shops") return pathname === "/shops" || /^\/shops\/(?!new)/.test(pathname);
+  return pathname.startsWith(href);
+}
+
+export default function Nav({ userName }: { userName: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
+  const loginHref = `/login${pathname !== "/" ? `?from=${encodeURIComponent(pathname)}` : ""}`;
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
     router.refresh();
   }
 
+  const mobileLinks = LINKS.filter((l) => MOBILE.includes(l.href));
+
   return (
-    <nav className="sticky top-0 z-[1000] border-b border-doener-border bg-doener-bg/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="text-lg font-bold text-doener-gold">
-            🥙 Döner macht schöner
+    <>
+      <nav className="sticky top-0 z-[1000] border-b border-line/70 bg-night/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16">
+          <Link href="/" className="flex min-w-0 items-center gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-soft text-xl">🥙</span>
+            <span className="truncate whitespace-nowrap font-display text-[15px] font-bold leading-none text-ink sm:text-lg">
+              Döner <span className="text-gold">macht schöner</span>
+            </span>
           </Link>
-          <div className="flex gap-1">
+
+          <div className="hidden items-center gap-0.5 lg:flex">
             {LINKS.map((l) => {
-              const active =
-                l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+              const active = isActive(pathname, l.href);
               return (
                 <Link
                   key={l.href}
                   href={l.href}
-                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    active
-                      ? "bg-doener-card text-doener-cream"
-                      : "text-doener-cream/60 hover:text-doener-cream"
+                  className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm transition ${
+                    active ? "bg-raised text-ink" : "text-ink/55 hover:text-ink"
                   }`}
                 >
-                  {l.label}
+                  <l.icon size={16} className={active ? "text-gold" : ""} />
+                  {l.long}
                 </Link>
               );
             })}
           </div>
+
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <Link
+              href="/cities"
+              className={`btn-ghost h-10 w-10 p-0 lg:hidden ${isActive(pathname, "/cities") ? "text-gold" : ""}`}
+              aria-label="Städte"
+            >
+              <Building2 size={19} />
+            </Link>
+            <Link
+              href="/dashboard"
+              className={`btn-ghost h-10 w-10 p-0 lg:hidden ${isActive(pathname, "/dashboard") ? "text-gold" : ""}`}
+              aria-label="Statistik"
+            >
+              <BarChart3 size={19} />
+            </Link>
+            {userName ? (
+              <>
+                <Link href="/shops/new" className="btn-primary hidden sm:inline-flex">
+                  <Plus size={16} /> Laden
+                </Link>
+                <div className="hidden items-center gap-2 border-l border-line pl-3 sm:flex">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-raised text-xs font-bold text-gold">
+                    {userName.slice(0, 1)}
+                  </span>
+                  <span className="hidden text-sm text-ink/70 md:inline">{userName}</span>
+                </div>
+                <button onClick={logout} className="btn-ghost h-10 w-10 p-0" aria-label="Abmelden" title="Abmelden">
+                  <LogOut size={18} />
+                </button>
+              </>
+            ) : (
+              <Link href={loginHref} className="btn hidden sm:inline-flex">
+                <LogIn size={16} /> Anmelden
+              </Link>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-doener-cream/60">👤 {userName}</span>
-          <button
-            onClick={logout}
-            className="rounded-md border border-doener-border px-3 py-1.5 text-doener-cream/70 hover:bg-doener-card hover:text-doener-cream"
-          >
-            Abmelden
-          </button>
+      </nav>
+
+      {/* Mobile bottom tab bar */}
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-[1000] border-t border-line/70 bg-night/90 backdrop-blur-xl lg:hidden">
+        <div className="mx-auto grid max-w-md grid-cols-5 items-end px-1 pt-1">
+          {mobileLinks.slice(0, 2).map((l) => (
+            <TabLink key={l.href} {...l} active={isActive(pathname, l.href)} />
+          ))}
+          {userName ? (
+            <Link
+              href="/shops/new"
+              aria-label="Laden hinzufügen"
+              className="mx-auto -mt-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold text-night shadow-glow active:scale-95"
+            >
+              <Plus size={26} strokeWidth={2.5} />
+            </Link>
+          ) : (
+            <Link href={loginHref} className="flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-medium text-gold">
+              <span className="flex h-7 w-12 items-center justify-center rounded-full bg-gold-soft">
+                <LogIn size={18} />
+              </span>
+              Anmelden
+            </Link>
+          )}
+          {mobileLinks.slice(2).map((l) => (
+            <TabLink key={l.href} {...l} active={isActive(pathname, l.href)} />
+          ))}
         </div>
-      </div>
-    </nav>
+      </nav>
+    </>
+  );
+}
+
+function TabLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+}: {
+  href: string;
+  label: string;
+  icon: typeof Home;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-medium ${active ? "text-gold" : "text-ink/50"}`}
+    >
+      <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-gold-soft" : ""}`}>
+        <Icon size={20} />
+      </span>
+      {label}
+    </Link>
   );
 }

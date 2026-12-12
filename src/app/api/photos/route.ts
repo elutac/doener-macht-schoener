@@ -4,48 +4,53 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { MIME, UPLOAD_DIR } from "@/lib/uploads";
 
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
-const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const MAX_BYTES = 8 * 1024 * 1024; // 8 MB
+const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const EXT_BY_MIME = Object.fromEntries(
+  Object.entries(MIME).filter(([ext]) => ext !== "jpeg").map(([ext, m]) => [m, ext])
+);
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const form = await req.formData();
-  const file = form.get("file");
   const shopId = form.get("shopId");
   const ratingId = form.get("ratingId");
   const caption = form.get("caption");
+  const files = form.getAll("file").filter((f): f is File => f instanceof File);
 
-  if (!(file instanceof File)) {
-    return NextResponse.json({ error: "Keine Datei" }, { status: 400 });
+  if (files.length === 0) return NextResponse.json({ error: "Keine Datei" }, { status: 400 });
+  if (typeof shopId !== "string" || !(await prisma.shop.findUnique({ where: { id: shopId } }))) {
+    return NextResponse.json({ error: "Laden nicht gefunden" }, { status: 400 });
   }
-  if (!shopId || typeof shopId !== "string") {
-    return NextResponse.json({ error: "shopId erforderlich" }, { status: 400 });
-  }
-  if (!ALLOWED.includes(file.type)) {
-    return NextResponse.json({ error: "Nur Bilddateien erlaubt" }, { status: 400 });
-  }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: "Datei zu groß (max 8 MB)" }, { status: 400 });
+  for (const file of files) {
+    if (!EXT_BY_MIME[file.type]) {
+      return NextResponse.json({ error: `${file.name}: nur Bilder erlaubt` }, { status: 400 });
+    }
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json({ error: `${file.name}: zu groß (max 10 MB)` }, { status: 400 });
+    }
   }
 
   await mkdir(UPLOAD_DIR, { recursive: true });
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const filename = `${randomUUID()}.${ext}`;
-  const bytes = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(UPLOAD_DIR, filename), bytes);
+  const photos = [];
+  for (const file of files) {
+    // Extension comes from the validated MIME type, never from the user's filename.
+    const filename = `${randomUUID()}.${EXT_BY_MIME[file.type]}`;
+    await writeFile(path.join(UPLOAD_DIR, filename), Buffer.from(await file.arrayBuffer()));
+    photos.push(
+      await prisma.photo.create({
+        data: {
+          filename,
+          shopId,
+          ratingId: typeof ratingId === "string" && ratingId ? ratingId : null,
+          caption: typeof caption === "string" && caption ? caption : null,
+        },
+      })
+    );
+  }
 
-  const photo = await prisma.photo.create({
-    data: {
-      filename,
-      shopId,
-      ratingId: ratingId && typeof ratingId === "string" ? ratingId : null,
-      caption: caption && typeof caption === "string" ? caption : null,
-    },
-  });
-
-  return NextResponse.json({ photo }, { status: 201 });
+  return NextResponse.json({ photos }, { status: 201 });
 }

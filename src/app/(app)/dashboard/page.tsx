@@ -1,174 +1,212 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getShopAggregates } from "@/lib/shops";
-import { CATEGORIES, average } from "@/lib/scoring";
+import { cityStats, rankGroups, rankShops } from "@/lib/stats";
+import { average, CATEGORIES, formatEuro, formatScore, type CategoryKey } from "@/lib/scoring";
+import { CHART, userColor } from "@/lib/chartTheme";
+import { EmptyState, PageHeader, SectionTitle, StatTile } from "@/components/ui";
 import DashboardCharts from "./DashboardCharts";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Statistik" };
 
-export default async function DashboardPage() {
-  const shops = await getShopAggregates();
-  const ratings = await prisma.rating.findMany({ include: { user: true } });
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ city?: string }> }) {
+  const { city: citySlug } = await searchParams;
+  const [allShops, allRatings, users] = await Promise.all([
+    getShopAggregates(),
+    prisma.rating.findMany({ include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { slug: true } } } } } }),
+    prisma.user.findMany({ select: { name: true } }),
+  ]);
+  const cityList = [...new Map(allShops.map((s) => [s.citySlug, s.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const shops = citySlug ? allShops.filter((s) => s.citySlug === citySlug) : allShops;
+  const ratings = citySlug ? allRatings.filter((r) => r.shop.city.slug === citySlug) : allRatings;
+  const raterNames = users.map((u) => u.name);
+  const cityName = cityList.find(([s]) => s === citySlug)?.[1];
 
-  const rated = shops.filter((s) => s.overall !== null);
-  const totalRatings = ratings.length;
-  const avgOverall = average(rated.map((s) => s.overall as number));
-
-  const best = [...rated].sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0))[0];
-
-  // Cheapest shop that is still "good" (overall >= 4)
-  const goodWithPrice = rated.filter(
-    (s) => (s.overall ?? 0) >= 4 && s.avgPrice !== null
+  const filterBar = cityList.length > 1 && (
+    <div className="scroll-row">
+      <Link href="/dashboard" className="pill" data-active={!citySlug}>Alle Städte</Link>
+      {cityList.map(([s, n]) => (
+        <Link key={s} href={`/dashboard?city=${s}`} className="pill" data-active={citySlug === s}>{n}</Link>
+      ))}
+    </div>
   );
-  const bestValue =
-    [...goodWithPrice].sort((a, b) => (a.avgPrice ?? 0) - (b.avgPrice ?? 0))[0] ?? null;
 
-  // Per-category averages, overall + split by kind
-  const catFor = (kindPredicate: (kind: string) => boolean) =>
-    CATEGORIES.map((c) => {
-      const vals = ratings
-        .filter((r) => kindPredicate(r.kind))
-        .map((r) => r[c.key as keyof typeof r] as number);
-      return { category: c.label, value: average(vals) ?? 0 };
-    });
+  if (ratings.length === 0) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Zahlen, bitte" title="Statistik" />
+        {filterBar}
+        <EmptyState emoji="📊" title="Noch keine Bewertungen" text="Sobald ihr bewertet, gibt's hier Diagramme und Bestenlisten." />
+      </div>
+    );
+  }
 
-  const radarAll = CATEGORIES.map((c) => ({
-    category: c.label,
-    normal: average(
-      ratings.filter((r) => r.kind === "normal").map((r) => r[c.key as keyof typeof r] as number)
-    ) ?? 0,
-    veggie: average(
-      ratings.filter((r) => r.kind === "veggie").map((r) => r[c.key as keyof typeof r] as number)
-    ) ?? 0,
-  }));
+  const ranked = rankShops(shops);
+  const prices = ratings.map((r) => r.priceEuro).filter((p): p is number => p !== null);
+  const bestValue = ranked
+    .filter((s) => s.score >= 3.5 && s.avgPrice !== null)
+    .sort((a, b) => b.score / b.avgPrice! - a.score / a.avgPrice!)[0];
 
-  // Elias vs Johanna per category
-  const userNames = [...new Set(ratings.map((r) => r.user.name))];
-  const userRadar = CATEGORIES.map((c) => {
-    const row: Record<string, number | string> = { category: c.label };
-    for (const name of userNames) {
-      row[name] =
-        average(
-          ratings
-            .filter((r) => r.user.name === name)
-            .map((r) => r[c.key as keyof typeof r] as number)
-        ) ?? 0;
-    }
-    return row;
-  });
+  const catAvg = (pred: (r: (typeof ratings)[number]) => boolean) => {
+    const rs = ratings.filter(pred);
+    return Object.fromEntries(CATEGORIES.map((c) => [c.key, average(rs.map((r) => r[c.key]))]));
+  };
+  const kindSeries = [
+    ratings.some((r) => r.kind === "normal") && { key: "normal", name: "Normal 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
+    ratings.some((r) => r.kind === "veggie") && { key: "veggie", name: "Veggie 🥬", color: CHART.veggie, values: catAvg((r) => r.kind === "veggie") },
+  ].filter(Boolean) as Array<{ key: string; name: string; color: string; values: Record<string, number | null> }>;
+  const activeRaters = raterNames.filter((n) => ratings.some((r) => r.user.name === n));
+  const userSeries = activeRaters.map((n) => ({ key: n, name: n, color: userColor(n, raterNames), values: catAvg((r) => r.user.name === n) }));
 
-  // Bar chart: shops ranked by overall
-  const ranking = [...rated]
-    .sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0))
-    .map((s) => ({ name: s.name, overall: s.overall as number }));
+  const cityBars = rankGroups(cityStats(allShops))
+    .filter((g) => g.score !== null)
+    .map((g) => ({ name: g.name, score: g.score!, shops: g.ratedCount }));
 
-  // Scatter: price vs overall (value-for-money)
-  const scatter = rated
+  const scatter = ranked
     .filter((s) => s.avgPrice !== null)
-    .map((s) => ({ name: s.name, price: s.avgPrice as number, overall: s.overall as number }));
+    .map((s) => ({ name: s.name, price: s.avgPrice!, overall: s.score }));
 
-  // Timeline: ratings over time
-  const timeline = ratings
-    .slice()
-    .sort((a, b) => a.visitedAt.getTime() - b.visitedAt.getTime())
-    .map((r) => ({
-      date: r.visitedAt.toISOString().slice(0, 10),
-      overall: r.overall,
-    }));
+  const monthKeys = [...new Set(ratings.map((r) => r.visitedAt.toISOString().slice(0, 7)))].sort();
+  const monthly: Array<{ month: string; count: number }> = [];
+  if (monthKeys.length) {
+    // Fill gaps so the time axis is continuous.
+    const [y0, m0] = monthKeys[0].split("-").map(Number);
+    const [y1, m1] = monthKeys[monthKeys.length - 1].split("-").map(Number);
+    for (let y = y0, m = m0; y < y1 || (y === y1 && m <= m1); m === 12 ? (y++, (m = 1)) : m++) {
+      const key = `${y}-${String(m).padStart(2, "0")}`;
+      monthly.push({
+        month: new Date(y, m - 1).toLocaleDateString("de-DE", { month: "short", year: "2-digit" }),
+        count: ratings.filter((r) => r.visitedAt.toISOString().startsWith(key)).length,
+      });
+    }
+  }
 
-  // Leaderboards
-  const leaderboard = (key: string, label: string) => ({
-    label,
-    entries: [...rated]
-      .map((s) => ({ name: s.name, value: s.categories[key] }))
-      .filter((e) => e.value !== null)
-      .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
-      .slice(0, 3),
+  // Where the raters disagree most (same shop + kind rated by 2 people).
+  const pairs = new Map<string, typeof ratings>();
+  for (const r of ratings) {
+    const k = `${r.shop.id}:${r.kind}`;
+    pairs.set(k, [...(pairs.get(k) ?? []), r]);
+  }
+  const disagreements = [...pairs.values()]
+    .filter((rs) => rs.length >= 2)
+    .map((rs) => {
+      const sorted = [...rs].sort((a, b) => b.overall - a.overall);
+      return { shop: rs[0].shop, kind: rs[0].kind, hi: sorted[0], lo: sorted[sorted.length - 1], diff: sorted[0].overall - sorted[sorted.length - 1].overall };
+    })
+    .sort((a, b) => b.diff - a.diff);
+  const agreement = disagreements.length
+    ? Math.max(0, 100 - (disagreements.reduce((a, d) => a + d.diff, 0) / disagreements.length / 4) * 100)
+    : null;
+
+  const perUser = activeRaters.map((n) => {
+    const rs = ratings.filter((r) => r.user.name === n);
+    return { name: n, count: rs.length, avg: average(rs.map((r) => r.overall)), veggie: rs.filter((r) => r.kind === "veggie").length };
   });
 
-  const leaderboards = [
-    {
-      label: "Bester Normal 🥩",
-      entries: [...rated]
-        .filter((s) => s.overallNormal !== null)
-        .map((s) => ({ name: s.name, value: s.overallNormal }))
-        .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
-        .slice(0, 3),
-    },
-    {
-      label: "Bester Veggie 🥬",
-      entries: [...rated]
-        .filter((s) => s.overallVeggie !== null)
-        .map((s) => ({ name: s.name, value: s.overallVeggie }))
-        .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
-        .slice(0, 3),
-    },
-    leaderboard("freundlichkeit", "Freundlichste 😊"),
-    leaderboard("ambiente", "Bestes Ambiente 🛋"),
-    leaderboard("preisLeistung", "Bestes Preis-Leistung 💰"),
-    leaderboard("geschmack", "Bester Geschmack 😋"),
+  const board = (label: string, key?: CategoryKey, kind?: "normal" | "veggie") => ({
+    label,
+    entries: (key ? rankShops(shops, "all", key) : rankShops(shops, kind)).slice(0, 3),
+  });
+  const boards = [
+    board("Bester Normal 🥩", undefined, "normal"),
+    board("Bester Veggie 🥬", undefined, "veggie"),
+    ...CATEGORIES.map((c) => board(`${c.emoji} ${c.label}`, c.key)),
   ];
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold text-doener-cream">Dashboard</h1>
+      <PageHeader eyebrow="Zahlen, bitte" title={cityName ? `Statistik · ${cityName}` : "Statistik"} subtitle="Alles, was man über eure Döner-Gewohnheiten wissen muss." />
+      {filterBar}
 
-      {/* KPI tiles */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label="Läden" value={shops.length.toString()} />
-        <Kpi label="Bewertungen" value={totalRatings.toString()} />
-        <Kpi
-          label="Ø Gesamt"
-          value={avgOverall !== null ? avgOverall.toFixed(2) : "—"}
+        <StatTile label="Bewertungen" value={ratings.length} hint={`${shops.length} Läden`} />
+        <StatTile label="Ø Gesamt" value={formatScore(average(ratings.map((r) => r.overall)), 2)} hint="alle Bewertungen" />
+        <StatTile label="Ø Preis" value={formatEuro(average(prices))} hint={prices.length ? `${formatEuro(Math.min(...prices))} – ${formatEuro(Math.max(...prices))}` : undefined} />
+        <StatTile
+          label="Einigkeit"
+          value={agreement === null ? "–" : `${Math.round(agreement)} %`}
+          hint={agreement === null ? "noch keine gemeinsamen Läden" : `${disagreements.length} gemeinsam bewertet`}
         />
-        <Kpi label="Bester Laden" value={best?.name ?? "—"} small />
       </div>
 
       {bestValue && (
-        <div className="rounded-xl border border-doener-gold/30 bg-doener-gold/10 p-4">
-          <span className="text-sm text-doener-cream/70">
-            🏆 Bestes Preis-Leistungs-Verhältnis:{" "}
-            <strong className="text-doener-gold">{bestValue.name}</strong> —{" "}
-            {bestValue.overall?.toFixed(1)} ⭐ für {bestValue.avgPrice?.toFixed(2)} €
-          </span>
-        </div>
+        <Link href={`/shops/${bestValue.id}`} className="card card-hover flex items-center gap-4 border-gold/30 bg-gradient-to-r from-gold/10 to-card p-5">
+          <span className="text-3xl">💎</span>
+          <div className="min-w-0">
+            <div className="eyebrow">Bestes Preis-Leistungs-Verhältnis</div>
+            <div className="truncate font-display text-xl font-semibold">{bestValue.name}</div>
+            <div className="text-sm text-ink/55">{formatScore(bestValue.score)} ⭐ für {formatEuro(bestValue.avgPrice)} · {bestValue.cityName}</div>
+          </div>
+        </Link>
       )}
 
       <DashboardCharts
-        radarAll={radarAll}
-        userRadar={userRadar}
-        userNames={userNames}
-        ranking={ranking}
+        categories={[...CATEGORIES]}
+        kindSeries={kindSeries}
+        userSeries={userSeries}
+        cityBars={citySlug ? [] : cityBars}
         scatter={scatter}
-        timeline={timeline}
+        monthly={monthly}
       />
 
-      {/* Leaderboards */}
-      <div>
-        <h2 className="mb-3 text-lg font-semibold text-doener-cream">Bestenlisten</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {leaderboards.map((lb) => (
-            <div
-              key={lb.label}
-              className="rounded-xl border border-doener-border bg-doener-card p-4"
-            >
-              <h3 className="mb-2 text-sm font-semibold text-doener-cream/80">
-                {lb.label}
-              </h3>
-              {lb.entries.length === 0 ? (
-                <p className="text-xs text-doener-cream/40">Keine Daten</p>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section>
+          <SectionTitle>Bewerter</SectionTitle>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {perUser.map((u) => (
+              <div key={u.name} className="card flex items-center gap-4 p-4">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold text-night" style={{ background: userColor(u.name, raterNames) }}>
+                  {u.name.slice(0, 1)}
+                </span>
+                <div>
+                  <div className="font-semibold">{u.name}</div>
+                  <div className="text-xs text-ink/50">{u.count} Bewertungen · {u.veggie} veggie</div>
+                  <div className="text-xs text-ink/50">vergibt im Schnitt <span className="font-semibold text-gold">{formatScore(u.avg, 2)}</span></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section>
+          <SectionTitle>Größte Meinungsverschiedenheiten</SectionTitle>
+          {disagreements.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-ink/45">Bewertet denselben Laden, um euch zu vergleichen.</p>
+          ) : (
+            <ul className="card divide-y divide-line overflow-hidden">
+              {disagreements.slice(0, 5).map((d) => (
+                <li key={`${d.shop.id}${d.kind}`}>
+                  <Link href={`/shops/${d.shop.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-raised/60">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{d.shop.name} <span className="text-xs">{d.kind === "veggie" ? "🥬" : "🥩"}</span></div>
+                      <div className="text-xs text-ink/50">
+                        {d.hi.user.name} {formatScore(d.hi.overall)} · {d.lo.user.name} {formatScore(d.lo.overall)}
+                      </div>
+                    </div>
+                    <span className={`chip ${d.diff >= 1 ? "!text-meat" : ""}`}>Δ {formatScore(d.diff)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <section>
+        <SectionTitle>Bestenlisten</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {boards.map((b) => (
+            <div key={b.label} className="card p-4">
+              <h3 className="mb-2 text-sm font-semibold text-ink/80">{b.label}</h3>
+              {b.entries.length === 0 ? (
+                <p className="text-xs text-ink/40">Keine Daten</p>
               ) : (
-                <ol className="space-y-1">
-                  {lb.entries.map((e, i) => (
-                    <li
-                      key={e.name}
-                      className="flex justify-between text-sm text-doener-cream/80"
-                    >
-                      <span>
-                        {["🥇", "🥈", "🥉"][i]} {e.name}
-                      </span>
-                      <span className="font-semibold text-doener-gold">
-                        {e.value?.toFixed(1)}
-                      </span>
+                <ol className="space-y-1.5">
+                  {b.entries.map((e, i) => (
+                    <li key={e.id} className="flex items-center justify-between gap-2 text-sm">
+                      <Link href={`/shops/${e.id}`} className="truncate text-ink/80 hover:text-gold">{["🥇", "🥈", "🥉"][i]} {e.name}</Link>
+                      <span className="font-semibold tabular-nums text-gold">{formatScore(e.score)}</span>
                     </li>
                   ))}
                 </ol>
@@ -176,32 +214,7 @@ export default async function DashboardPage() {
             </div>
           ))}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  small,
-}: {
-  label: string;
-  value: string;
-  small?: boolean;
-}) {
-  return (
-    <div className="rounded-xl border border-doener-border bg-doener-card p-4">
-      <div className="text-xs uppercase tracking-wide text-doener-cream/40">
-        {label}
-      </div>
-      <div
-        className={`mt-1 font-bold text-doener-cream ${
-          small ? "truncate text-base" : "text-2xl"
-        }`}
-      >
-        {value}
-      </div>
+      </section>
     </div>
   );
 }
