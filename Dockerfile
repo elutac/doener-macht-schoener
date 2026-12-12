@@ -37,6 +37,8 @@ WORKDIR /app
 RUN apk add --no-cache openssl
 ENV NODE_ENV=production
 ENV PORT=3000
+# Listen on all interfaces so the reverse proxy can reach the container.
+ENV HOSTNAME=0.0.0.0
 # Photos live on the data volume next to the DB (not under /public).
 ENV UPLOAD_DIR=/data/uploads
 
