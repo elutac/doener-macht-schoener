@@ -1,42 +1,92 @@
-/** Pure helpers for the "Wohin heute?" dice: filtering by city/district and weighted picking. */
+/** Pure helpers for the "Wohin heute?" dice: filtering by area or radius, and weighted picking. */
+import { distanceKm, type LatLng } from "@/lib/geo";
 
 export interface DiceOption {
   id: string;
   name: string;
   place: string;
   score: number | null;
+  lat: number;
+  lng: number;
   citySlug: string;
   cityName: string;
+  boroughSlug: string | null;
+  boroughName: string | null;
   districtSlug: string | null;
   districtName: string | null;
 }
 
-export interface DiceFilter {
-  /** City slug, or "" for every city. */
+export interface Choice {
+  slug: string;
+  name: string;
+  /** Number of shops in it. */
+  count: number;
+}
+
+/** Filter by place. Every level is a slug, or "" for "all". Lower levels only count when the level above is set. */
+export interface AreaFilter {
+  mode: "area";
   city: string;
-  /** District slug within the chosen city, or "" for the whole city. */
+  borough: string;
   district: string;
 }
 
-/** Distinct cities, sorted by name. */
-export function cityChoices(options: DiceOption[]): { slug: string; name: string }[] {
-  const map = new Map(options.map((o) => [o.citySlug, o.cityName]));
-  return [...map.entries()].map(([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+/** Filter by distance from a position. */
+export interface NearFilter {
+  mode: "near";
+  center: LatLng;
+  radiusKm: number;
 }
 
-/** Distinct districts of one city that have at least one shop, sorted by name. */
-export function districtChoices(options: DiceOption[], city: string): { slug: string; name: string }[] {
-  if (!city) return [];
-  const map = new Map<string, string>();
-  for (const o of options) {
-    if (o.citySlug === city && o.districtSlug && o.districtName) map.set(o.districtSlug, o.districtName);
+export type DiceFilter = AreaFilter | NearFilter;
+
+export const RADIUS_STEPS_KM = [0.5, 1, 2, 5] as const;
+
+function choices(items: { slug: string | null; name: string | null }[]): Choice[] {
+  const map = new Map<string, Choice>();
+  for (const { slug, name } of items) {
+    if (!slug || !name) continue;
+    const c = map.get(slug) ?? { slug, name, count: 0 };
+    c.count++;
+    map.set(slug, c);
   }
-  return [...map.entries()].map(([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
 
-/** Shops matching the filter. A district only narrows the pool when a city is set. */
-export function filterPool(options: DiceOption[], { city, district }: DiceFilter): DiceOption[] {
-  return options.filter((o) => (!city || o.citySlug === city) && (!city || !district || o.districtSlug === district));
+/** Distinct cities, sorted by name. */
+export function cityChoices(options: DiceOption[]): Choice[] {
+  return choices(options.map((o) => ({ slug: o.citySlug, name: o.cityName })));
+}
+
+/** Stadtbezirke of one city that have shops. */
+export function boroughChoices(options: DiceOption[], city: string): Choice[] {
+  if (!city) return [];
+  return choices(options.filter((o) => o.citySlug === city).map((o) => ({ slug: o.boroughSlug, name: o.boroughName })));
+}
+
+/** Stadtteile of one city (and Stadtbezirk, if given) that have shops. */
+export function districtChoices(options: DiceOption[], city: string, borough = ""): Choice[] {
+  if (!city) return [];
+  return choices(
+    options
+      .filter((o) => o.citySlug === city && (!borough || o.boroughSlug === borough))
+      .map((o) => ({ slug: o.districtSlug, name: o.districtName }))
+  );
+}
+
+/** Shops matching the filter. */
+export function filterPool(options: DiceOption[], filter: DiceFilter): DiceOption[] {
+  if (filter.mode === "near") {
+    return options.filter((o) => distanceKm(filter.center, o) <= filter.radiusKm);
+  }
+  const { city, borough, district } = filter;
+  if (!city) return options;
+  return options.filter(
+    (o) =>
+      o.citySlug === city &&
+      (!borough || o.boroughSlug === borough) &&
+      (!district || o.districtSlug === district)
+  );
 }
 
 /** Good scores come up more often; unrated shops get a fair chance. */

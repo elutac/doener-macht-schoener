@@ -16,6 +16,8 @@ export interface ShopAggregate {
   districtId: string | null;
   districtName: string | null;
   districtSlug: string | null;
+  boroughName: string | null;
+  boroughSlug: string | null;
   ratingCount: number;
   photoCount: number;
   firstPhoto: string | null;
@@ -33,7 +35,7 @@ const shopInclude = {
   ratings: { include: { user: { select: { name: true } } } },
   photos: { orderBy: { createdAt: "desc" as const }, select: { filename: true } },
   city: true,
-  district: true,
+  district: { include: { borough: true } },
 } as const;
 
 type ShopWithRelations = Awaited<
@@ -73,6 +75,8 @@ export function aggregateShop(shop: ShopWithRelations): ShopAggregate {
     districtId: shop.districtId,
     districtName: shop.district?.name ?? null,
     districtSlug: shop.district?.slug ?? null,
+    boroughName: shop.district?.borough?.name ?? null,
+    boroughSlug: shop.district?.borough?.slug ?? null,
     ratingCount: ratings.length,
     photoCount: shop.photos.length,
     firstPhoto: shop.photos[0]?.filename ?? null,

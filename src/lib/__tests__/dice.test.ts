@@ -1,64 +1,110 @@
 import { describe, expect, it } from "vitest";
-import { cityChoices, diceWeight, districtChoices, filterPool, pickWeighted, type DiceOption } from "@/lib/dice";
+import {
+  boroughChoices,
+  cityChoices,
+  diceWeight,
+  districtChoices,
+  filterPool,
+  pickWeighted,
+  type AreaFilter,
+  type DiceOption,
+} from "@/lib/dice";
 
-function shop(id: string, citySlug: string, districtSlug: string | null, score: number | null = 4): DiceOption {
-  const cityName = citySlug[0].toUpperCase() + citySlug.slice(1);
-  const districtName = districtSlug ? districtSlug[0].toUpperCase() + districtSlug.slice(1) : null;
-  return { id, name: id, place: cityName, score, citySlug, cityName, districtSlug, districtName };
+const cap = (s: string | null) => (s ? s[0].toUpperCase() + s.slice(1) : null);
+
+function shop(
+  id: string,
+  citySlug: string,
+  boroughSlug: string | null,
+  districtSlug: string | null,
+  pos: { lat: number; lng: number } = { lat: 0, lng: 0 },
+  score: number | null = 4
+): DiceOption {
+  return {
+    id, name: id, place: citySlug, score, ...pos,
+    citySlug, cityName: cap(citySlug)!,
+    boroughSlug, boroughName: cap(boroughSlug),
+    districtSlug, districtName: cap(districtSlug),
+  };
 }
 
+// Dresden: Stadtbezirk Neustadt (Äußere + Innere Neustadt), Altstadt (Seevorstadt).
 const shops = [
-  shop("a", "berlin", "kreuzberg"),
-  shop("b", "berlin", "neukoelln"),
-  shop("c", "berlin", null),
-  shop("d", "hamburg", "altona"),
-  shop("e", "berlin", "kreuzberg"),
+  shop("a", "dresden", "neustadt", "aeussere"),
+  shop("b", "dresden", "neustadt", "innere"),
+  shop("c", "dresden", "altstadt", "seevorstadt"),
+  shop("d", "dresden", null, "loschwitz"),
+  shop("e", "dresden", null, null),
+  shop("f", "leipzig", "mitte", "zentrum"),
+  shop("g", "dresden", "neustadt", "aeussere"),
 ];
 
-describe("cityChoices", () => {
-  it("lists each city once, sorted", () => {
+const area = (p: Partial<AreaFilter>): AreaFilter => ({ mode: "area", city: "", borough: "", district: "", ...p });
+const ids = (p: Partial<AreaFilter>) => filterPool(shops, area(p)).map((s) => s.id);
+
+describe("choices", () => {
+  it("lists each city once with its shop count, sorted", () => {
     expect(cityChoices(shops)).toEqual([
-      { slug: "berlin", name: "Berlin" },
-      { slug: "hamburg", name: "Hamburg" },
+      { slug: "dresden", name: "Dresden", count: 6 },
+      { slug: "leipzig", name: "Leipzig", count: 1 },
     ]);
   });
-});
 
-describe("districtChoices", () => {
-  it("lists only districts of the chosen city that have shops", () => {
-    expect(districtChoices(shops, "berlin")).toEqual([
-      { slug: "kreuzberg", name: "Kreuzberg" },
-      { slug: "neukoelln", name: "Neukoelln" },
-    ]);
-    expect(districtChoices(shops, "hamburg")).toEqual([{ slug: "altona", name: "Altona" }]);
+  it("lists the Stadtbezirke of a city that have shops", () => {
+    expect(boroughChoices(shops, "dresden").map((b) => b.slug)).toEqual(["altstadt", "neustadt"]);
+    expect(boroughChoices(shops, "dresden").find((b) => b.slug === "neustadt")?.count).toBe(3);
+    expect(boroughChoices(shops, "")).toEqual([]);
   });
 
-  it("is empty without a city", () => {
+  it("lists the Stadtteile of a city, optionally within one Stadtbezirk", () => {
+    expect(districtChoices(shops, "dresden").map((d) => d.slug)).toEqual(["aeussere", "innere", "loschwitz", "seevorstadt"]);
+    expect(districtChoices(shops, "dresden", "neustadt").map((d) => d.slug)).toEqual(["aeussere", "innere"]);
     expect(districtChoices(shops, "")).toEqual([]);
   });
 });
 
-describe("filterPool", () => {
-  const ids = (f: { city: string; district: string }) => filterPool(shops, f).map((s) => s.id);
+describe("filterPool by area", () => {
+  it("returns everything without a city", () => {
+    expect(ids({})).toEqual(["a", "b", "c", "d", "e", "f", "g"]);
+  });
 
-  it("returns everything without a filter", () => {
-    expect(ids({ city: "", district: "" })).toEqual(["a", "b", "c", "d", "e"]);
+  it("ignores lower levels when no city is set", () => {
+    expect(ids({ borough: "neustadt", district: "innere" })).toHaveLength(7);
   });
 
   it("narrows to a city", () => {
-    expect(ids({ city: "berlin", district: "" })).toEqual(["a", "b", "c", "e"]);
+    expect(ids({ city: "dresden" })).toEqual(["a", "b", "c", "d", "e", "g"]);
   });
 
-  it("narrows to a district within the city", () => {
-    expect(ids({ city: "berlin", district: "kreuzberg" })).toEqual(["a", "e"]);
+  it("narrows to a Stadtbezirk", () => {
+    expect(ids({ city: "dresden", borough: "neustadt" })).toEqual(["a", "b", "g"]);
   });
 
-  it("ignores a district when no city is set", () => {
-    expect(ids({ city: "", district: "kreuzberg" })).toEqual(["a", "b", "c", "d", "e"]);
+  it("narrows to a Stadtteil, with or without Stadtbezirk", () => {
+    expect(ids({ city: "dresden", district: "aeussere" })).toEqual(["a", "g"]);
+    expect(ids({ city: "dresden", borough: "neustadt", district: "aeussere" })).toEqual(["a", "g"]);
   });
 
-  it("returns nothing for a district of another city", () => {
-    expect(ids({ city: "hamburg", district: "kreuzberg" })).toEqual([]);
+  it("returns nothing when Stadtteil and Stadtbezirk don't match", () => {
+    expect(ids({ city: "dresden", borough: "altstadt", district: "aeussere" })).toEqual([]);
+  });
+});
+
+describe("filterPool by radius", () => {
+  // ~0.0090° latitude ≈ 1 km.
+  const center = { lat: 51.06, lng: 13.75 };
+  const near = [
+    shop("here", "dresden", null, null, { lat: 51.06, lng: 13.75 }),
+    shop("700m", "dresden", null, null, { lat: 51.0663, lng: 13.75 }),
+    shop("1.5km", "dresden", null, null, { lat: 51.0735, lng: 13.75 }),
+    shop("far", "leipzig", null, null, { lat: 51.34, lng: 12.37 }),
+  ];
+  const within = (radiusKm: number) => filterPool(near, { mode: "near", center, radiusKm }).map((s) => s.id);
+
+  it("keeps only shops inside the radius", () => {
+    expect(within(0.5)).toEqual(["here"]);
+    expect(within(1)).toEqual(["here", "700m"]);
+    expect(within(2)).toEqual(["here", "700m", "1.5km"]);
   });
 });
 
@@ -68,12 +114,12 @@ describe("pickWeighted", () => {
   });
 
   it("only picks from the given pool", () => {
-    const pool = filterPool(shops, { city: "berlin", district: "kreuzberg" });
-    for (let i = 0; i < 50; i++) expect(["a", "e"]).toContain(pickWeighted(pool)!.id);
+    const pool = filterPool(shops, area({ city: "dresden", borough: "neustadt" }));
+    for (let i = 0; i < 50; i++) expect(["a", "b", "g"]).toContain(pickWeighted(pool)!.id);
   });
 
   it("maps the random number onto cumulative weights", () => {
-    const pool = [shop("low", "x", null, 2), shop("high", "x", null, 5)];
+    const pool = [shop("low", "x", null, null, undefined, 2), shop("high", "x", null, null, undefined, 5)];
     const wLow = diceWeight(2);
     const total = wLow + diceWeight(5);
     expect(pickWeighted(pool, () => 0)!.id).toBe("low");

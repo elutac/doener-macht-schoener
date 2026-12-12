@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   if (!address) address = [street, [postcode, city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   if (!city) city = "Unbekannt";
 
-  const place = await resolvePlace({ cityName: city, districtName: district ?? "" });
+  const place = await resolvePlace({ cityName: city, districtName: district ?? "", lat: p.lat, lng: p.lng });
   const shop = await prisma.shop.create({
     data: {
       name,

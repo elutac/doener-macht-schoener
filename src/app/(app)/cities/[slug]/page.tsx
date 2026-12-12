@@ -9,7 +9,7 @@ import { districtStats, rankGroups, rankShops } from "@/lib/stats";
 import { CATEGORIES, formatEuro, scoreFor, scoreLabel, type KindFilter } from "@/lib/scoring";
 import MiniMap from "@/components/MiniMap";
 import { GroupRanking, KindTabs, ShopRanking } from "@/components/Rankings";
-import { AddDistrict, RenameDelete } from "@/components/PlaceAdmin";
+import { AddDistrict, DetectBoroughs, RenameDelete } from "@/components/PlaceAdmin";
 import { CategoryBars, EmptyState, PageHeader, ScoreRing, SectionTitle, StatTile } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -132,6 +132,11 @@ export default async function CityPage({
               </div>
             )}
             {user && <AddDistrict cityId={city.id} citySlug={slug} />}
+            {user && (
+              <DetectBoroughs
+                districts={city.districts.filter((d) => !d.boroughId && d._count.shops > 0).map((d) => ({ id: d.id, name: d.name }))}
+              />
+            )}
           </div>
         </section>
         <section>
