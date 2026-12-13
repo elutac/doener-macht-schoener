@@ -90,6 +90,21 @@ describe("orderSummary", () => {
   });
 });
 
+describe("Yaprak", () => {
+  it("is allowed for Fleisch only", () => {
+    const r = parseOrder({ filling: "kalb", toppings: ["salat", "yaprak"] }, "normal");
+    expect(r).toEqual({ ok: true, order: { ...EMPTY_ORDER, filling: "kalb", toppings: ["yaprak", "salat"] } });
+    expect(parseOrder({ toppings: ["yaprak"] }, "veggie")).toEqual({ ok: false, error: "Ungültige Zutaten" });
+  });
+
+  it("shows up next to the filling in the summary, not among the vegetables", () => {
+    expect(orderSummary({ ...EMPTY_ORDER, filling: "kalb", toppings: ["yaprak", "salat"] }, "normal")).toBe(
+      "Kalb/Rind (Yaprak) · Salat, ohne Zwiebeln"
+    );
+    expect(orderSummary({ ...EMPTY_ORDER, toppings: ["yaprak"] }, "normal")).toBe("Yaprak (Steakfleisch)");
+  });
+});
+
 describe("pickPreset", () => {
   const presets = [
     { shopId: null, kind: "normal", id: "general" },
