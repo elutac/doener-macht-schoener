@@ -116,7 +116,7 @@ export default async function ShopDetailPage({
   };
   const raterNames = [...new Set(shop.ratings.map((r) => r.user.name))];
   const kindSeries = [
-    agg.overallNormal !== null && { key: "normal", name: "Normal 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
+    agg.overallNormal !== null && { key: "normal", name: "Fleisch 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
     agg.overallVeggie !== null && { key: "veggie", name: "Veggie 🥬", color: CHART.veggie, values: catAvg((r) => r.kind === "veggie") },
   ].filter(Boolean) as Array<{ key: string; name: string; color: string; values: Record<string, number | null> }>;
   const allRaters = raters.users.map((u) => u.name);
@@ -273,7 +273,7 @@ export default async function ShopDetailPage({
                 <div className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
                   {kindSeries.length > 1 && (
                     <div>
-                      <div className="mb-1 text-xs font-medium uppercase tracking-wider text-ink/45">Normal vs. Veggie</div>
+                      <div className="mb-1 text-xs font-medium uppercase tracking-wider text-ink/45">Fleisch vs. Veggie</div>
                       <RadarPanel categories={[...CATEGORIES]} series={kindSeries} height={240} />
                     </div>
                   )}
@@ -357,7 +357,7 @@ export default async function ShopDetailPage({
                             <EditRatingButton kind={r.kind as Kind} />
                             <ConfirmDeleteButton
                               url={`/api/ratings/${r.id}`}
-                              confirmText={`Deine ${r.kind === "veggie" ? "Veggie" : "Normal"}-Bewertung${r.photos.length ? " samt Fotos" : ""} löschen?`}
+                              confirmText={`Deine ${r.kind === "veggie" ? "Veggie" : "Fleisch"}-Bewertung${r.photos.length ? " samt Fotos" : ""} löschen?`}
                               small
                             />
                           </>

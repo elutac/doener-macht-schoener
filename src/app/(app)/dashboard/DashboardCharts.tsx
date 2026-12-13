@@ -50,7 +50,7 @@ export default function DashboardCharts({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {kindSeries.length > 0 && (
-        <Panel title="Normal vs. Veggie" hint="Ø pro Kategorie">
+        <Panel title="Fleisch vs. Veggie" hint="Ø pro Kategorie">
           <RadarPanel categories={categories} series={kindSeries} />
         </Panel>
       )}

@@ -97,7 +97,7 @@ export type Kind = (typeof KINDS)[number];
 export type KindFilter = "all" | Kind;
 
 export function kindLabel(kind: string): string {
-  return kind === "veggie" ? "Veggie 🥬" : "Normal 🥩";
+  return kind === "veggie" ? "Veggie 🥬" : "Fleisch 🥩";
 }
 
 /** Score of a shop for a given kind filter. */

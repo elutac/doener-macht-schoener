@@ -15,7 +15,7 @@ export function KindTabs({
     <div className="segmented grid grid-cols-3 sm:inline-flex">
       {(["all", "normal", "veggie"] as KindFilter[]).map((k) => (
         <Link key={k} href={hrefFor(k)} data-active={kind === k} scroll={false}>
-          {k === "all" ? "Gesamt" : k === "normal" ? "🥩 Normal" : "🥬 Veggie"}
+          {k === "all" ? "Gesamt" : k === "normal" ? "🥩 Fleisch" : "🥬 Veggie"}
         </Link>
       ))}
     </div>

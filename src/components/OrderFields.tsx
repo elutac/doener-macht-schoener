@@ -222,7 +222,7 @@ export default function OrderFields({
             )}
             {msg && <p className="text-xs text-ink/60">{msg}</p>}
             <p className="text-[11px] leading-snug text-ink/40">
-              Deine Standardbestellung füllt neue {kind === "veggie" ? "Veggie-" : "Normal-"}Bewertungen automatisch aus.
+              Deine Standardbestellung füllt neue {kind === "veggie" ? "Veggie-" : "Fleisch-"}Bewertungen automatisch aus.
             </p>
           </div>
         </div>

@@ -59,7 +59,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return Object.fromEntries(CATEGORIES.map((c) => [c.key, average(rs.map((r) => r[c.key]).filter((v): v is number => v !== null))]));
   };
   const kindSeries = [
-    ratings.some((r) => r.kind === "normal") && { key: "normal", name: "Normal 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
+    ratings.some((r) => r.kind === "normal") && { key: "normal", name: "Fleisch 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
     ratings.some((r) => r.kind === "veggie") && { key: "veggie", name: "Veggie 🥬", color: CHART.veggie, values: catAvg((r) => r.kind === "veggie") },
   ].filter(Boolean) as Array<{ key: string; name: string; color: string; values: Record<string, number | null> }>;
   const activeRaters = raterNames.filter((n) => ratings.some((r) => r.user.name === n));
@@ -120,7 +120,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     entries: (key ? rankShops(shops, "all", key) : rankShops(shops, kind)).slice(0, 3),
   });
   const boards = [
-    board("Bester Normal 🥩", undefined, "normal"),
+    board("Bester Fleisch 🥩", undefined, "normal"),
     board("Bester Veggie 🥬", undefined, "veggie"),
     ...CATEGORIES.map((c) => board(`${c.emoji} ${c.label}`, c.key)),
   ];

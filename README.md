@@ -11,13 +11,13 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 🔐 **Login** zum Anlegen, Bewerten, Fotografieren und Verwalten (Session per httpOnly-Cookie, Login-Bremse gegen Passwort-Raten)
 - ✉️ **Einladungslinks** statt offener Registrierung: Unter `/account` erstellt man einen einmaligen Link (7 Tage gültig), dort lässt sich auch das eigene Passwort ändern
 - ⭐ **Bewerten** in 5 Kategorien mit halben Sternen (1–5), Gesamt = Mittelwert
-- 🥩🥬 **Normal/Veggie** pro Bewertung — jede Person kann pro Laden je eine Normal- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
+- 🥩🥬 **Fleisch/Veggie** pro Bewertung — jede Person kann pro Laden je eine Fleisch- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
 - 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen
-- 🏆 **Rankings** auf drei Ebenen: **insgesamt**, **pro Stadt** und **pro Stadtteil** — filterbar nach Normal/Veggie und Kategorie
+- 🏆 **Rankings** auf drei Ebenen: **insgesamt**, **pro Stadt** und **pro Stadtteil** — filterbar nach Fleisch/Veggie und Kategorie
 - 🔎 **Läden finden**: Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung
 - 📍 **Laden anlegen** mit Live-Adresssuche, „Mein Standort“, verschiebbarem Pin; Stadt & Stadtteil werden automatisch erkannt
 - 🗺️ **Karte** mit MapLibre GL + OpenFreeMap-Vektorkacheln (kostenlos, ohne API-Key), eigener dunkler Stil, Filter nach Stadt, Art und Mindestscore
-- 📊 **Statistik**: Radar Normal vs. Veggie, Bewerter-Vergleich (beliebig viele Personen), Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten
+- 📊 **Statistik**: Radar Fleisch vs. Veggie, Bewerter-Vergleich (beliebig viele Personen), Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten
 - 🎲 **„Wohin heute?“** — Zufallsauswahl, gewichtet nach Score
 - 📷 **Fotos** (mehrere pro Upload), Galerie mit Vollbild, Bildunterschriften bearbeiten & Löschen; beim Löschen von Bewertung oder Laden werden die Bilddateien mit entfernt
 - 📱 **Mobile-first**: Tab-Leiste unten, „In der Nähe“-Sortierung, Standort-Button auf Karten, Laden direkt per GPS anlegen, Wischgesten in der Fotogalerie, als App installierbar (Homescreen)

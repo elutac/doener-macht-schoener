@@ -55,11 +55,11 @@ export default function MapClient({ shops, initialCity }: { shops: ShopAggregate
           )}
           <div className="segmented shrink-0">
             {(["all", "normal", "veggie"] as KindFilter[]).map((k) => (
-              <button key={k} data-active={kind === k} onClick={() => setKind(k)} aria-label={k === "all" ? "Alle" : k === "normal" ? "Normal" : "Veggie"}>
+              <button key={k} data-active={kind === k} onClick={() => setKind(k)} aria-label={k === "all" ? "Alle" : k === "normal" ? "Fleisch" : "Veggie"}>
                 {k === "all" ? "Alle" : (
                   <>
                     <span>{k === "normal" ? "🥩" : "🥬"}</span>
-                    <span className="ml-1 hidden sm:inline">{k === "normal" ? "Normal" : "Veggie"}</span>
+                    <span className="ml-1 hidden sm:inline">{k === "normal" ? "Fleisch" : "Veggie"}</span>
                   </>
                 )}
               </button>
