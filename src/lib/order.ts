@@ -31,7 +31,14 @@ export const FILLINGS: Record<Kind, readonly Option[]> = {
   ],
 };
 
+/**
+ * Meat cut for Fleisch-Döner, stored with the toppings: unset = normales
+ * Dönerfleisch (Spieß), "yaprak" = Yaprak-Steakfleisch. Only valid for kind "normal".
+ */
+export const YAPRAK: Option = { key: "yaprak", label: "Yaprak (Steakfleisch)" };
+
 export const TOPPINGS: readonly Option[] = [
+  YAPRAK,
   { key: "salat", label: "Salat" },
   { key: "tomate", label: "Tomate" },
   { key: "gurke", label: "Gurke" },
@@ -102,7 +109,7 @@ export function parseOrder(
       ? allowed.filter((o) => v.includes(o.key)).map((o) => o.key) // dedupe + canonical order
       : null;
   const t = list(toppings, TOPPINGS);
-  if (!t) return { ok: false, error: "Ungültige Zutaten" };
+  if (!t || (kind === "veggie" && t.includes(YAPRAK.key))) return { ok: false, error: "Ungültige Zutaten" };
   const s = list(sauces, SAUCES);
   if (!s) return { ok: false, error: "Ungültige Soßen" };
   if (spice !== null && (typeof spice !== "number" || !Number.isInteger(spice) || spice < 0 || spice >= SPICE_LEVELS.length)) {
@@ -144,10 +151,15 @@ const labelOf = (opts: readonly Option[], key: string) => opts.find((o) => o.key
 /** Short human summary, e.g. "Hähnchen · Salat, Tomate, ohne Zwiebeln · Knoblauch · 🌶️ Mittel". */
 export function orderSummary(o: Order, kind: Kind): string {
   const parts: string[] = [];
-  if (o.filling) parts.push(labelOf(FILLINGS[kind], o.filling));
-  if (o.toppings.length) {
-    const without = !o.toppings.includes("zwiebeln") ? ", ohne Zwiebeln" : "";
-    parts.push(o.toppings.map((t) => labelOf(TOPPINGS, t)).join(", ") + without);
+  const yaprak = o.toppings.includes(YAPRAK.key);
+  if (o.filling || yaprak) {
+    const filling = o.filling ? labelOf(FILLINGS[kind], o.filling) : null;
+    parts.push(filling && yaprak ? `${filling} (Yaprak)` : (filling ?? YAPRAK.label));
+  }
+  const veg = o.toppings.filter((t) => t !== YAPRAK.key);
+  if (veg.length) {
+    const without = !veg.includes("zwiebeln") ? ", ohne Zwiebeln" : "";
+    parts.push(veg.map((t) => labelOf(TOPPINGS, t)).join(", ") + without);
   }
   if (o.sauces.length) parts.push(o.sauces.map((s) => labelOf(SAUCES, s)).join(", "));
   if (o.spice !== null) parts.push(`🌶️ ${SPICE_LEVELS[o.spice]}`);

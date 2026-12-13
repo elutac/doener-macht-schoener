@@ -175,7 +175,7 @@ export default function RatingForm({
     const withPhotos = current.photos.length
       ? ` ${current.photos.length === 1 ? "Das zugehörige Foto wird" : `Die ${current.photos.length} zugehörigen Fotos werden`} auch gelöscht.`
       : "";
-    if (!confirm(`Deine ${kind === "veggie" ? "Veggie" : "Normal"}-Bewertung löschen?${withPhotos}`)) return;
+    if (!confirm(`Deine ${kind === "veggie" ? "Veggie" : "Fleisch"}-Bewertung löschen?${withPhotos}`)) return;
     setSaving(true);
     setError(null);
     const res = await fetch(`/api/ratings/${current.id}`, { method: "DELETE" });
@@ -209,7 +209,7 @@ export default function RatingForm({
               onClick={() => setKind(k)}
               className={kind === k ? (k === "veggie" ? "!text-veg" : "!text-meat") : ""}
             >
-              {k === "veggie" ? "🥬 Veggie" : "🥩 Normal"}
+              {k === "veggie" ? "🥬 Veggie" : "🥩 Fleisch"}
               {existing[k] && <span className="ml-1 text-[10px] opacity-60">✓</span>}
             </button>
           ))}

@@ -116,8 +116,8 @@ describe("formatting", () => {
 
   it("labels kinds", () => {
     expect(kindLabel("veggie")).toBe("Veggie 🥬");
-    expect(kindLabel("normal")).toBe("Normal 🥩");
-    expect(kindLabel("anything")).toBe("Normal 🥩");
+    expect(kindLabel("normal")).toBe("Fleisch 🥩");
+    expect(kindLabel("anything")).toBe("Fleisch 🥩");
   });
 });
 

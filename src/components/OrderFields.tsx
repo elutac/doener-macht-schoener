@@ -11,6 +11,7 @@ import {
   SAUCES,
   SPICE_LEVELS,
   TOPPINGS,
+  YAPRAK,
   type Option,
   type Order,
 } from "@/lib/order";
@@ -140,10 +141,39 @@ export default function OrderFields({
               (k) => value.filling === k,
               (k) => onChange({ ...value, filling: value.filling === k ? null : k })
             )}
+            {kind === "normal" && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-ink/50">Art:</span>
+                <div className="segmented">
+                  {[
+                    { yaprak: false, label: "Dönerfleisch (Spieß)" },
+                    { yaprak: true, label: YAPRAK.label },
+                  ].map((o) => {
+                    const active = value.toppings.includes(YAPRAK.key) === o.yaprak;
+                    return (
+                      <button
+                        key={o.label}
+                        type="button"
+                        data-active={active}
+                        aria-pressed={active}
+                        onClick={() => active || toggle("toppings", YAPRAK.key)}
+                        className="!px-2.5 !text-xs"
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
           <div>
             <span className="label">Salat &amp; Gemüse</span>
-            {pills(TOPPINGS, (k) => value.toppings.includes(k), (k) => toggle("toppings", k))}
+            {pills(
+              TOPPINGS.filter((t) => t.key !== YAPRAK.key),
+              (k) => value.toppings.includes(k),
+              (k) => toggle("toppings", k)
+            )}
           </div>
           <div>
             <span className="label">Soßen</span>
@@ -222,7 +252,7 @@ export default function OrderFields({
             )}
             {msg && <p className="text-xs text-ink/60">{msg}</p>}
             <p className="text-[11px] leading-snug text-ink/40">
-              Deine Standardbestellung füllt neue {kind === "veggie" ? "Veggie-" : "Normal-"}Bewertungen automatisch aus.
+              Deine Standardbestellung füllt neue {kind === "veggie" ? "Veggie-" : "Fleisch-"}Bewertungen automatisch aus.
             </p>
           </div>
         </div>

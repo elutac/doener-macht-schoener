@@ -118,7 +118,7 @@ export default async function HomePage() {
           <h1 className="page-title mt-2 max-w-xl">Wo gibt&apos;s den besten Döner?</h1>
           <p className="mt-3 max-w-lg text-ink/60">
             {shops.length} Läden in {cityCount} {cityCount === 1 ? "Stadt" : "Städten"}, {totalRatings} ehrliche Bewertungen –
-            in Geschmack, Preis-Leistung, Service, Ambiente und Lage, wobei Geschmack am meisten zählt. Normal 🥩 und veggie 🥬.
+            in Geschmack, Preis-Leistung, Service, Ambiente und Lage, wobei Geschmack am meisten zählt. Fleisch 🥩 und Veggie 🥬.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <Link href="/rankings" className="btn-primary">🏆 Zum Ranking</Link>
