@@ -13,7 +13,7 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, "") || "ort";
 }
 
-/** Normalise user-typed place names: trim + collapse whitespace. */
+/** Normalise user-typed place names: trim + collapse whitespace, at most 80 characters. */
 export function cleanName(input: string): string {
-  return input.trim().replace(/\s+/g, " ");
+  return input.trim().replace(/\s+/g, " ").slice(0, 80);
 }

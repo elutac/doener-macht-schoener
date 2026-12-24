@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { safeRedirectPath } from "@/lib/redirect";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -27,9 +28,7 @@ export default function LoginForm() {
       setLoading(false);
       return;
     }
-    // Only allow same-site relative redirects.
-    const from = params.get("from");
-    router.replace(from && from.startsWith("/") && !from.startsWith("//") ? from : "/");
+    router.replace(safeRedirectPath(params.get("from")));
     router.refresh();
   }
 

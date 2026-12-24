@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { cleanName, slugify } from "@/lib/slug";
 import { findOrCreateCity } from "@/lib/places";
+import { validPosition } from "@/lib/shopInput";
 
 export async function GET() {
   const cities = await prisma.city.findMany({
@@ -24,8 +25,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `${exists.name} gibt es schon`, city: exists }, { status: 409 });
   }
   const city = await findOrCreateCity(name, {
-    lat: typeof lat === "number" ? lat : null,
-    lng: typeof lng === "number" ? lng : null,
+    lat: validPosition(lat, 0) ? lat : null,
+    lng: validPosition(0, lng) ? lng : null,
   });
   return NextResponse.json({ city }, { status: 201 });
 }

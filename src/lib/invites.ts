@@ -55,7 +55,8 @@ export class InviteError extends Error {
  * update guarantees single use even under concurrent requests.
  */
 export async function redeemInvite(token: string, account: NewAccount, now = new Date()) {
-  if (!looksLikeToken(token)) throw new InviteError("Einladung ungültig oder abgelaufen", 410);
+  // Checked before hashing: this endpoint is public and hashing is expensive.
+  if (!(await findOpenInvite(token, now))) throw new InviteError("Einladung ungültig oder abgelaufen", 410);
   const tokenHash = hashInviteToken(token);
   const passwordHash = await bcrypt.hash(account.password, 10);
 

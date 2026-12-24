@@ -5,8 +5,10 @@ import { randomUUID } from "crypto";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { MIME, UPLOAD_DIR, sniffImageExt } from "@/lib/uploads";
+import { blankGps } from "@/lib/photoPrivacy";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_FILES = 20;
 const EXT_BY_MIME = Object.fromEntries(
   Object.entries(MIME).filter(([ext]) => ext !== "jpeg").map(([ext, m]) => [m, ext])
 );
@@ -15,13 +17,21 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const form = await req.formData();
+  // Next.js cuts request bodies off at 10 MB when middleware is used, so the rest would be unreadable.
+  if (Number(req.headers.get("content-length")) > MAX_BYTES) {
+    return NextResponse.json({ error: "Zu groß: höchstens 10 MB pro Upload" }, { status: 413 });
+  }
+  const form = await req.formData().catch(() => null);
+  if (!form) return NextResponse.json({ error: "Upload fehlgeschlagen" }, { status: 400 });
   const shopId = form.get("shopId");
   const ratingId = form.get("ratingId");
   const caption = form.get("caption");
   const files = form.getAll("file").filter((f): f is File => f instanceof File);
 
   if (files.length === 0) return NextResponse.json({ error: "Keine Datei" }, { status: 400 });
+  if (files.length > MAX_FILES) {
+    return NextResponse.json({ error: `Höchstens ${MAX_FILES} Fotos auf einmal` }, { status: 400 });
+  }
   if (typeof shopId !== "string" || !(await prisma.shop.findUnique({ where: { id: shopId } }))) {
     return NextResponse.json({ error: "Laden nicht gefunden" }, { status: 400 });
   }
@@ -48,7 +58,7 @@ export async function POST(req: NextRequest) {
     if (!ext) {
       return NextResponse.json({ error: `${file.name}: kein gültiges Bild` }, { status: 400 });
     }
-    uploads.push({ data, ext });
+    uploads.push({ data: blankGps(data), ext });
   }
 
   await mkdir(UPLOAD_DIR, { recursive: true });
@@ -63,7 +73,7 @@ export async function POST(req: NextRequest) {
           filename,
           shopId,
           ratingId: rid,
-          caption: typeof caption === "string" && caption ? caption : null,
+          caption: typeof caption === "string" && caption.trim() ? caption.trim().slice(0, 200) : null,
         },
       })
     );

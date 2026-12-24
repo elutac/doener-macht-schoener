@@ -5,7 +5,7 @@ import { InviteError, redeemInvite } from "@/lib/invites";
 
 /** Public: turn a one-time invite link into an account, then log in. */
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const parsed = validateNewAccount(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 

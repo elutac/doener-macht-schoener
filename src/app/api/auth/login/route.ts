@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyCredentials, createSession } from "@/lib/auth";
+import { AttemptLimiter } from "@/lib/rateLimit";
 
-// Simple in-memory brute-force brake: 10 failed attempts per IP per 15 minutes.
-// (Single-container deployment, so process memory is enough.)
 const WINDOW_MS = 15 * 60 * 1000;
-const MAX_FAILS = 10;
-const fails = new Map<string, { count: number; since: number }>();
+const byIp = new AttemptLimiter(10, WINDOW_MS);
+// Also per account, for guessing spread over many IPs. Higher, so that a
+// stranger can't easily lock somebody out.
+const byAccount = new AttemptLimiter(50, WINDOW_MS);
 
 function clientIp(req: NextRequest) {
   // The last hop is the one appended by our own reverse proxy (not client-controlled).
@@ -14,33 +15,26 @@ function clientIp(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const { email, password } = (await req.json().catch(() => null)) ?? {};
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+    return NextResponse.json({ error: "E-Mail und Passwort erforderlich" }, { status: 400 });
+  }
+
   const ip = clientIp(req);
-  const now = Date.now();
-  const entry = fails.get(ip);
-  if (entry && now - entry.since > WINDOW_MS) fails.delete(ip);
-  const current = fails.get(ip);
-  if (current && current.count >= MAX_FAILS) {
-    const mins = Math.ceil((WINDOW_MS - (now - current.since)) / 60000);
+  const account = email.trim().toLowerCase().slice(0, 254);
+  const blockedMs = byIp.take(ip) || byAccount.take(account);
+  if (blockedMs) {
     return NextResponse.json(
-      { error: `Zu viele Versuche. Bitte in ${mins} Min. erneut probieren.` },
+      { error: `Zu viele Versuche. Bitte in ${Math.ceil(blockedMs / 60000)} Min. erneut probieren.` },
       { status: 429 }
     );
   }
 
-  const { email, password } = await req.json().catch(() => ({}));
-  if (!email || !password) {
-    return NextResponse.json({ error: "E-Mail und Passwort erforderlich" }, { status: 400 });
-  }
+  const user = await verifyCredentials(email, password);
+  if (!user) return NextResponse.json({ error: "Ungültige Anmeldedaten" }, { status: 401 });
 
-  const user = await verifyCredentials(String(email), String(password));
-  if (!user) {
-    const e = fails.get(ip) ?? { count: 0, since: now };
-    e.count++;
-    fails.set(ip, e);
-    return NextResponse.json({ error: "Ungültige Anmeldedaten" }, { status: 401 });
-  }
-
-  fails.delete(ip);
+  byIp.refund(ip);
+  byAccount.refund(account);
   await createSession(user);
   return NextResponse.json({ user: { name: user.name } });
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "fs/promises";
 import path from "path";
 import { isSafeFilename, MIME, UPLOAD_DIR } from "@/lib/uploads";
+import { blankGps } from "@/lib/photoPrivacy";
 
 export async function GET(
   _req: NextRequest,
@@ -10,7 +11,8 @@ export async function GET(
   const { name } = await params;
   if (!isSafeFilename(name)) return new NextResponse("Not found", { status: 404 });
   try {
-    const data = await readFile(path.join(UPLOAD_DIR, name));
+    // Uploads are cleaned when stored; this covers photos from before that.
+    const data = blankGps(await readFile(path.join(UPLOAD_DIR, name)));
     const ext = name.split(".").pop()!.toLowerCase();
     return new NextResponse(new Uint8Array(data), {
       headers: {

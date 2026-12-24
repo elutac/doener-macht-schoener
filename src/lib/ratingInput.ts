@@ -1,6 +1,8 @@
 import { parseConsumption, ratedCategories, type Consumption } from "@/lib/consumption";
 import { computeOverall, type MaybeScores, type StoredScores } from "@/lib/scoring";
 
+const MAX_COMMENT = 5000;
+
 export interface RatingFields extends StoredScores {
   overall: number;
   priceEuro: number | null;
@@ -44,6 +46,9 @@ export function parseRatingFields(
   }
   if (priceEuro != null && (typeof priceEuro !== "number" || priceEuro < 0 || priceEuro > 100)) {
     return { ok: false, error: "Ungültiger Preis" };
+  }
+  if (typeof comment === "string" && comment.length > MAX_COMMENT) {
+    return { ok: false, error: `Kommentar darf höchstens ${MAX_COMMENT} Zeichen haben` };
   }
   const visited = visitedAt ? new Date(String(visitedAt)) : new Date();
   if (Number.isNaN(visited.getTime())) {

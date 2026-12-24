@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { authSecret } from "@/lib/authSecret";
 
 /**
  * Access model:
@@ -18,14 +19,14 @@ const PUBLIC_API_GET = [
   /^\/api\/photos\/file\/[^/]+$/,
 ];
 
-function secret(): Uint8Array {
-  return new TextEncoder().encode(process.env.AUTH_SECRET ?? "");
-}
-
+/**
+ * Signature check only. Whether the session was revoked (password changed,
+ * account deleted) needs the DB: getCurrentUser() in pages and route handlers.
+ */
 async function isValid(token: string | undefined): Promise<boolean> {
   if (!token) return false;
   try {
-    await jwtVerify(token, secret());
+    await jwtVerify(token, authSecret());
     return true;
   } catch {
     return false;
