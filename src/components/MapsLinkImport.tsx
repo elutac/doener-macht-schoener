@@ -49,10 +49,11 @@ export default function MapsLinkImport({ onImport }: { onImport: (place: ShopFro
             onChange={(e) => setLink(e.target.value)}
             onPaste={(e) => {
               const text = e.clipboardData.getData("text");
-              if (!findMapsUrl(text)) return;
+              const url = findMapsUrl(text);
+              if (!url) return;
               e.preventDefault();
-              setLink(text.trim());
-              load(text);
+              setLink(url.href);
+              load(url.href);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
