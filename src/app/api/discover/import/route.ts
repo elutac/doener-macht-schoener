@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { reverseGeocode } from "@/lib/geocode";
 import { resolvePlace } from "@/lib/places";
 import { validPosition } from "@/lib/shopInput";
@@ -10,8 +10,8 @@ const str = (v: unknown, max = 300) =>
 
 /** Import one place found via OpenStreetMap as a shop. */
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Bitte anmelden" }, { status: 401 });
+  const { error } = await requireAdmin();
+  if (error) return error;
 
   const p = await req.json().catch(() => ({}));
   const osmId = str(p.osmId, 40);

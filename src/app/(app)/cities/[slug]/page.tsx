@@ -81,6 +81,7 @@ export default async function CityPage({
           user && <>
             <Link href={`/shops/new?city=${slug}`} className="btn-primary"><Plus size={16} /> Laden hier</Link>
             <RenameDelete
+              canDelete={user.isAdmin}
               kind="cities"
               id={city.id}
               name={city.name}

@@ -5,7 +5,7 @@ import { setupTempDatabase } from "@/test/sqlite";
 
 const { cookieStore, currentUser } = vi.hoisted(() => ({
   cookieStore: { set: vi.fn(), get: vi.fn(), delete: vi.fn() },
-  currentUser: { value: null as null | { id: string; name: string; email: string; role: string } },
+  currentUser: { value: null as null | { id: string; name: string; email: string; role: string; isAdmin: boolean } },
 }));
 
 vi.mock("server-only", () => ({}));
@@ -34,13 +34,13 @@ function req(body: unknown) {
   });
 }
 
-let alex: { id: string; name: string; email: string; role: string };
+let alex: { id: string; name: string; email: string; role: string; isAdmin: boolean };
 
 beforeAll(async () => {
   const u = await prisma.user.create({
     data: { name: "Alex", email: "Alex@Example.com", passwordHash: await bcrypt.hash("altpasswort", 4) },
   });
-  alex = { id: u.id, name: u.name, email: u.email, role: u.role };
+  alex = { id: u.id, name: u.name, email: u.email, role: u.role, isAdmin: u.isAdmin };
 });
 
 beforeEach(async () => {

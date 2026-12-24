@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { findDoenerPlaces } from "@/lib/overpass";
 import { findCityArea } from "@/lib/geocode";
 import { distanceKm } from "@/lib/geo";
@@ -10,8 +10,8 @@ export const maxDuration = 120;
 
 /** Search OpenStreetMap for all döner places inside a city or district (`city=Dresden`). */
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Bitte anmelden" }, { status: 401 });
+  const { error } = await requireAdmin();
+  if (error) return error;
 
   const cityName = req.nextUrl.searchParams.get("city")?.trim().slice(0, 120);
   if (!cityName) return NextResponse.json({ error: "Stadt fehlt" }, { status: 400 });

@@ -68,7 +68,9 @@ export default async function HomePage() {
         <ol className="mt-8 grid gap-3 text-left sm:grid-cols-3">
           {[
             ["🏙️", "Städte entstehen automatisch", "Stadt & Stadtteil werden beim Übernehmen erkannt."],
-            ["📍", "Läden finden", "Automatisch aus OpenStreetMap – rund um dich oder in einer Stadt."],
+            user?.isAdmin
+              ? ["📍", "Läden finden", "Automatisch aus OpenStreetMap – rund um dich oder in einer Stadt."]
+              : ["📍", "Läden anlegen", "Adresse suchen oder den eigenen Standort nehmen."],
             ["⭐", "Bewerten", "5 Kategorien, normal oder veggie, mit Fotos."],
           ].map(([e, t, d]) => (
             <li key={t} className="card p-4">
@@ -79,7 +81,9 @@ export default async function HomePage() {
           ))}
         </ol>
         <div className="mt-8 flex flex-wrap justify-center gap-2">
-          <Link href="/shops/discover" className="btn-primary px-6 py-3 text-base">🏙️ Dönerläden einer Stadt finden</Link>
+          {user?.isAdmin && (
+            <Link href="/shops/discover" className="btn-primary px-6 py-3 text-base">🏙️ Dönerläden einer Stadt finden</Link>
+          )}
           <Link href="/shops/new" className="btn px-6 py-3 text-base"><Plus size={18} /> Manuell anlegen</Link>
         </div>
       </div>

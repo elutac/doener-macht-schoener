@@ -77,7 +77,7 @@ export async function redeemInvite(token: string, account: NewAccount, now = new
         data: { name: account.name, email: account.email, passwordHash, role: "rater" },
       });
       await tx.invite.update({ where: { tokenHash }, data: { usedById: user.id } });
-      return { id: user.id, name: user.name, email: user.email, role: user.role };
+      return { id: user.id, name: user.name, email: user.email, role: user.role, isAdmin: user.isAdmin };
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {

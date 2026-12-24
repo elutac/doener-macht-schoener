@@ -16,7 +16,7 @@ async function call(url: string, method: string, body?: unknown) {
   return data;
 }
 
-/** Inline rename + delete for a city or district. */
+/** Inline rename + delete (admins only) for a city or district. */
 export function RenameDelete({
   kind,
   id,
@@ -24,6 +24,7 @@ export function RenameDelete({
   renameBase,
   afterDelete,
   deleteHint,
+  canDelete,
 }: {
   kind: "cities" | "districts";
   id: string;
@@ -32,6 +33,7 @@ export function RenameDelete({
   renameBase: string;
   afterDelete: string;
   deleteHint: string;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -79,7 +81,9 @@ export function RenameDelete({
   return (
     <>
       <button onClick={() => setEditing(true)} className="btn" title="Umbenennen"><Pencil size={15} /></button>
-      <button onClick={del} disabled={busy} className="btn-danger" title="Löschen"><Trash2 size={15} /></button>
+      {canDelete && (
+        <button onClick={del} disabled={busy} className="btn-danger" title="Löschen"><Trash2 size={15} /></button>
+      )}
     </>
   );
 }

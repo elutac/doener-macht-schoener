@@ -12,6 +12,12 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <PageHeader eyebrow="Konto" title={user.name} subtitle={user.email} />
+      {user.isAdmin && (
+        <p className="text-sm text-ink/55">
+          <span className="chip mr-1.5 text-gold">Admin</span>
+          Du kannst Läden, Städte und Stadtteile löschen und „Läden finden“ nutzen.
+        </p>
+      )}
       <PasswordForm />
       <InviteManager />
     </div>

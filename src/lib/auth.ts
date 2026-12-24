@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db";
@@ -26,6 +27,7 @@ export interface SessionUser {
   name: string;
   email: string;
   role: string;
+  isAdmin: boolean;
 }
 
 /** Exact match first, then case-insensitive (older accounts may have mixed-case emails). */
@@ -45,7 +47,7 @@ export async function verifyCredentials(
   const user = await findUserByEmail(email);
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !ok) return null;
-  return { id: user.id, name: user.name, email: user.email, role: user.role };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, isAdmin: user.isAdmin };
 }
 
 export async function createSession(user: SessionUser): Promise<void> {
@@ -87,7 +89,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   if (typeof payload.id !== "string") return null;
   const user = await prisma.user.findUnique({ where: { id: payload.id } });
   if (!user || payload.stamp !== passwordStamp(user.passwordHash)) return null;
-  return { id: user.id, name: user.name, email: user.email, role: user.role };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, isAdmin: user.isAdmin };
 }
 
 /** For pages that edit data: redirect guests to the login page. */
@@ -95,6 +97,23 @@ export async function requireUser(from: string): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user) redirect(`/login?from=${encodeURIComponent(from)}`);
   return user;
+}
+
+/** For admin-only pages: guests go to the login page, other members to `fallback`. */
+export async function requireAdminPage(from: string, fallback: string): Promise<SessionUser> {
+  const user = await requireUser(from);
+  if (!user.isAdmin) redirect(fallback);
+  return user;
+}
+
+/** For admin-only API routes: the admin, or the 401/403 response to return. */
+export async function requireAdmin(): Promise<
+  { user: SessionUser; error?: undefined } | { user?: undefined; error: NextResponse }
+> {
+  const user = await getCurrentUser();
+  if (!user) return { error: NextResponse.json({ error: "Bitte anmelden" }, { status: 401 }) };
+  if (!user.isAdmin) return { error: NextResponse.json({ error: "Das dürfen nur Admins" }, { status: 403 }) };
+  return { user };
 }
 
 export { COOKIE_NAME };

@@ -240,11 +240,13 @@ export default async function ShopDetailPage({
                   <Link href={`/shops/${shop.id}/edit`} className="btn">
                     <Pencil size={15} /> Bearbeiten
                   </Link>
-                  <ConfirmDeleteButton
-                    url={`/api/shops/${shop.id}`}
-                    confirmText={`„${shop.name}“ mit allen Bewertungen und Fotos löschen?`}
-                    redirectTo="/shops"
-                  />
+                  {user.isAdmin && (
+                    <ConfirmDeleteButton
+                      url={`/api/shops/${shop.id}`}
+                      confirmText={`„${shop.name}“ mit allen Bewertungen und Fotos löschen?`}
+                      redirectTo="/shops"
+                    />
+                  )}
                 </>
               )}
             </div>

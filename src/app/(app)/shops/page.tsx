@@ -28,13 +28,13 @@ export default async function ShopsPage({
         actions={
           user && (
             <>
-              <Link href="/shops/discover" className="btn"><Sparkles size={16} /> Läden finden</Link>
+              {user.isAdmin && <Link href="/shops/discover" className="btn"><Sparkles size={16} /> Läden finden</Link>}
               <Link href="/shops/new" className="btn-primary hidden sm:inline-flex"><Plus size={16} /> Neuer Laden</Link>
             </>
           )
         }
       />
-      <ShopBrowser canEdit={!!user} shops={shops} initialCity={sp.city ?? ""} initialDistrict={sp.district ?? ""} />
+      <ShopBrowser canEdit={!!user} canDiscover={!!user?.isAdmin} shops={shops} initialCity={sp.city ?? ""} initialDistrict={sp.district ?? ""} />
     </div>
   );
 }

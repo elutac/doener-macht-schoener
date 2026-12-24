@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, requireAdmin } from "@/lib/auth";
 import { resolvePlace } from "@/lib/places";
 import { parseShopFields } from "@/lib/shopInput";
 import { removeUploads } from "@/lib/uploads";
@@ -45,8 +45,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 }
 
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { error } = await requireAdmin();
+  if (error) return error;
   const { id } = await params;
   if (!(await prisma.shop.findUnique({ where: { id } }))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
