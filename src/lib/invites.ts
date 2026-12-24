@@ -68,25 +68,34 @@ export async function redeemInvite(token: string, account: NewAccount, now = new
       });
       if (claimed.count !== 1) throw new InviteError("Einladung ungültig oder abgelaufen", 410);
 
-      // The unique index is case-sensitive; older accounts may have mixed-case emails.
-      const taken = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "User" WHERE lower(email) = ${account.email.toLowerCase()} LIMIT 1`;
-      if (taken.length) throw new InviteError("Diese E-Mail ist schon registriert", 409);
-
-      const user = await tx.user.create({
-        data: { name: account.name, email: account.email, passwordHash, role: "rater" },
-      });
+      const user = await createAccount(tx, account, passwordHash);
       await tx.invite.update({ where: { tokenHash }, data: { usedById: user.id } });
-      return { id: user.id, name: user.name, email: user.email, role: user.role };
+      return user;
     });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      const target = String((e.meta as { target?: unknown } | undefined)?.target ?? "");
-      throw new InviteError(
-        target.includes("name") ? "Dieser Name ist schon vergeben" : "Diese E-Mail ist schon registriert",
-        409
-      );
-    }
-    throw e;
+    throw accountConflict(e);
   }
+}
+
+/** Creates the user row inside a transaction that has already validated the invite. */
+export async function createAccount(tx: Prisma.TransactionClient, account: NewAccount, passwordHash: string) {
+  // The unique index is case-sensitive; older accounts may have mixed-case emails.
+  const taken = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "User" WHERE lower(email) = ${account.email.toLowerCase()} LIMIT 1`;
+  if (taken.length) throw new InviteError("Diese E-Mail ist schon registriert", 409);
+
+  const user = await tx.user.create({
+    data: { name: account.name, email: account.email, passwordHash, role: "rater" },
+  });
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
+}
+
+/** Turns a unique-index violation from createAccount into a readable error; passes anything else through. */
+export function accountConflict(e: unknown): unknown {
+  if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== "P2002") return e;
+  const target = String((e.meta as { target?: unknown } | undefined)?.target ?? "");
+  return new InviteError(
+    target.includes("name") ? "Dieser Name ist schon vergeben" : "Diese E-Mail ist schon registriert",
+    409
+  );
 }

@@ -177,14 +177,21 @@ export default async function HomePage() {
           <SectionTitle>Zuletzt bewertet</SectionTitle>
           <ul className="card divide-y divide-line overflow-hidden">
             {recent.map((r) => (
-              <li key={r.id}>
-                <Link href={`/shops/${r.shop.id}`} className="flex items-start gap-3 px-4 py-3 transition hover:bg-raised/60">
+              <li key={r.id} className="flex items-start transition hover:bg-raised/60">
+                <Link
+                  href={`/users/${r.userId}`}
+                  className="shrink-0 py-3 pl-4 pr-3"
+                  aria-label={`Profil von ${r.user.name}`}
+                  title={`Profil von ${r.user.name}`}
+                >
                   <span
-                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-night"
+                    className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-night"
                     style={{ background: userColor(r.user.name, raterNames) }}
                   >
                     {r.user.name.slice(0, 1)}
                   </span>
+                </Link>
+                <Link href={`/shops/${r.shop.id}`} className="flex min-w-0 flex-1 items-start gap-3 py-3 pr-4">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm">
                       <span className="font-semibold">{r.user.name}</span>
