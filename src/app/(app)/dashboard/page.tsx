@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { LIVE_RATING } from "@/lib/softDelete";
 import { getShopAggregates } from "@/lib/shops";
 import { getRaterFilter } from "@/lib/raterFilter";
 import { ratingWhere } from "@/lib/raterSelection";
@@ -21,7 +22,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const users = raters.users;
   const [allShops, allRatings] = await Promise.all([
     getShopAggregates(undefined, raters.ids),
-    prisma.rating.findMany({ where: ratingWhere(raters.ids), include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { slug: true } } } } } }),
+    prisma.rating.findMany({ where: { ...LIVE_RATING, ...ratingWhere(raters.ids) }, include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { slug: true } } } } } }),
   ]);
   const cityList = [...new Map(allShops.map((s) => [s.citySlug, s.cityName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const shops = citySlug ? allShops.filter((s) => s.citySlug === citySlug) : allShops;

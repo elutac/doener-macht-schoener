@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
 import { getRaterFilter } from "@/lib/raterFilter";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const city = await prisma.city.findUnique({ where: { slug }, select: { name: true } });
+  const city = await prisma.city.findUnique({ where: { slug, ...LIVE }, select: { name: true } });
   return { title: city?.name ?? "Stadt" };
 }
 
@@ -36,8 +37,8 @@ export default async function CityPage({
   const kind = parseKind((await searchParams).kind);
   const user = await getCurrentUser();
   const city = await prisma.city.findUnique({
-    where: { slug },
-    include: { districts: { orderBy: { name: "asc" }, include: { _count: { select: { shops: true } } } } },
+    where: { slug, ...LIVE },
+    include: { districts: { orderBy: { name: "asc" }, include: { _count: { select: { shops: { where: LIVE } } } } } },
   });
   if (!city) notFound();
 

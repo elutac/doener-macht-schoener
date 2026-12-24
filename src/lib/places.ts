@@ -1,9 +1,10 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { cleanName, slugify } from "@/lib/slug";
 import { reverseGeocode } from "@/lib/geocode";
 
-/** Find a city by (case-insensitive) slug or create it. */
+/** Find a city by (case-insensitive) slug or create it. A deleted city comes back with its districts. */
 export async function findOrCreateCity(
   rawName: string,
   coords?: { lat?: number | null; lng?: number | null }
@@ -13,13 +14,12 @@ export async function findOrCreateCity(
   const slug = slugify(name);
   const existing = await prisma.city.findUnique({ where: { slug } });
   if (existing) {
-    if (existing.lat === null && coords?.lat != null && coords?.lng != null) {
-      return prisma.city.update({
-        where: { id: existing.id },
-        data: { lat: coords.lat, lng: coords.lng },
-      });
-    }
-    return existing;
+    const locate = existing.lat === null && coords?.lat != null && coords?.lng != null;
+    if (!locate && !existing.deletedAt) return existing;
+    return prisma.city.update({
+      where: { id: existing.id },
+      data: { deletedAt: null, ...(locate ? { lat: coords.lat, lng: coords.lng } : {}) },
+    });
   }
   return prisma.city.create({
     data: { name, slug, lat: coords?.lat ?? null, lng: coords?.lng ?? null },
@@ -54,7 +54,7 @@ export async function resolvePlace(input: {
   if (typeof input.cityName === "string" && input.cityName.trim()) {
     cityId = (await findOrCreateCity(input.cityName)).id;
   } else if (typeof input.cityId === "string" && input.cityId) {
-    const c = await prisma.city.findUnique({ where: { id: input.cityId } });
+    const c = await prisma.city.findUnique({ where: { id: input.cityId, ...LIVE } });
     cityId = c?.id ?? null;
   }
   if (!cityId) throw new Error("Bitte eine Stadt angeben");

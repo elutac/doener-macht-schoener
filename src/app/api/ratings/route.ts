@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { KINDS } from "@/lib/scoring";
 import { parseRatingFields } from "@/lib/ratingInput";
@@ -24,15 +25,15 @@ export async function POST(req: NextRequest) {
   const order = orderUpdateFromBody(body, kind);
   if (!order.ok) return NextResponse.json({ error: order.error }, { status: 400 });
 
-  if (!(await prisma.shop.findUnique({ where: { id: shopId } }))) {
+  if (!(await prisma.shop.findUnique({ where: { id: shopId, ...LIVE } }))) {
     return NextResponse.json({ error: "Laden nicht gefunden" }, { status: 404 });
   }
 
   const data = { shopId, userId: user.id, kind, ...parsed.data, ...order.data };
 
-  // One rating per (shop, user, kind) — re-rating updates in place.
+  // One live rating per (shop, user, kind) — re-rating updates in place, deleted ones stay as they are.
   const rating = await prisma.rating.upsert({
-    where: { shopId_userId_kind: { shopId, userId: user.id, kind } },
+    where: { shopId_userId_kind_trashKey: { shopId, userId: user.id, kind, trashKey: "" } },
     update: data,
     create: data,
   });

@@ -31,6 +31,8 @@ model City {
   lat       Float?
   lng       Float?
   createdAt DateTime @default(now())
+  /// Soft delete, see src/lib/softDelete.ts. Adding a city with the same name brings it back.
+  deletedAt DateTime?
 
   boroughs  Borough[]
   districts District[]
@@ -82,6 +84,8 @@ model Shop {
   phone        String?
   openingHours String?
   createdAt  DateTime @default(now())
+  /// Soft delete, see src/lib/softDelete.ts. Ratings and photos of a deleted shop stay untouched.
+  deletedAt  DateTime?
 
   city     City      @relation(fields: [cityId], references: [id])
   district District? @relation(fields: [districtId], references: [id], onDelete: SetNull)
@@ -116,12 +120,16 @@ model Rating {
   visitedAt     DateTime @default(now())
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  /// Soft delete, see src/lib/softDelete.ts.
+  deletedAt     DateTime?
+  /// "" while live, the rating's own id once deleted, so that a deleted rating doesn't block a new one.
+  trashKey      String   @default("")
 
   shop   Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   photos Photo[]
 
-  @@unique([shopId, userId, kind])
+  @@unique([shopId, userId, kind, trashKey])
 }
 
 /// "Standardbestellung": prefills the order section of new ratings.
@@ -152,9 +160,13 @@ model Photo {
   shopId    String
   ratingId  String?
   createdAt DateTime @default(now())
+  /// Soft delete, see src/lib/softDelete.ts. The image file stays on disk.
+  deletedAt DateTime?
 
   shop   Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
   rating Rating? @relation(fields: [ratingId], references: [id], onDelete: SetNull)
+
+  @@index([filename])
 }
 
 /// One-time invite link. Only the SHA-256 hash of the token is stored.

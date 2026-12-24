@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin, Store } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
 import { getRaterFilter } from "@/lib/raterFilter";
@@ -17,7 +18,7 @@ export default async function CitiesPage() {
   const user = await getCurrentUser();
   const raters = await getRaterFilter();
   const [cities, shops] = await Promise.all([
-    prisma.city.findMany({ include: { _count: { select: { districts: true } } }, orderBy: { name: "asc" } }),
+    prisma.city.findMany({ where: LIVE, include: { _count: { select: { districts: true } } }, orderBy: { name: "asc" } }),
     getShopAggregates(undefined, raters.ids),
   ]);
   const stats = new Map(cityStats(shops).map((g) => [g.key, g]));

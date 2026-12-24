@@ -175,7 +175,7 @@ export default function RatingForm({
     const withPhotos = current.photos.length
       ? ` ${current.photos.length === 1 ? "Das zugehörige Foto wird" : `Die ${current.photos.length} zugehörigen Fotos werden`} auch gelöscht.`
       : "";
-    if (!confirm(`Deine ${kind === "veggie" ? "Veggie" : "Fleisch"}-Bewertung löschen?${withPhotos}`)) return;
+    if (!confirm(`Deine ${kind === "veggie" ? "Veggie" : "Fleisch"}-Bewertung löschen?${withPhotos} Im Papierkorb (unter Konto) kannst du sie wiederherstellen.`)) return;
     setSaving(true);
     setError(null);
     const res = await fetch(`/api/ratings/${current.id}`, { method: "DELETE" });
@@ -185,7 +185,7 @@ export default function RatingForm({
   }
 
   async function removePhoto(id: string) {
-    if (!confirm("Foto löschen?")) return;
+    if (!confirm("Foto löschen? Im Papierkorb (unter Konto) kannst du es wiederherstellen.")) return;
     setRemovingPhoto(id);
     setError(null);
     const res = await fetch(`/api/photos/${id}`, { method: "DELETE" });

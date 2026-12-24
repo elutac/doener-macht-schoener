@@ -75,7 +75,7 @@ export default function PhotoGallery({
   }
 
   async function remove(id: string) {
-    if (!confirm("Foto löschen?")) return;
+    if (!confirm("Foto löschen? Im Papierkorb (unter Konto) kannst du es wiederherstellen.")) return;
     setBusy(true);
     const res = await fetch(`/api/photos/${id}`, { method: "DELETE" });
     setBusy(false);

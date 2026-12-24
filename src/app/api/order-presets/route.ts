@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { KINDS, type Kind } from "@/lib/scoring";
 import { orderToColumns, parseOrder } from "@/lib/order";
@@ -9,7 +10,7 @@ async function target(body: Record<string, unknown>) {
   const { kind, shopId = null } = body;
   if (!KINDS.includes(kind as Kind)) return { error: "Gültige Art (normal/veggie) erforderlich" } as const;
   if (shopId !== null && typeof shopId !== "string") return { error: "Ungültiger Laden" } as const;
-  if (shopId && !(await prisma.shop.findUnique({ where: { id: shopId } }))) {
+  if (shopId && !(await prisma.shop.findUnique({ where: { id: shopId, ...LIVE } }))) {
     return { error: "Laden nicht gefunden", status: 404 } as const;
   }
   return { kind: kind as Kind, shopId: shopId as string | null } as const;

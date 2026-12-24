@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { cleanName, slugify } from "@/lib/slug";
 
@@ -14,7 +15,7 @@ export async function POST(
   if (typeof name !== "string" || !cleanName(name)) {
     return NextResponse.json({ error: "Name erforderlich" }, { status: 400 });
   }
-  if (!(await prisma.city.findUnique({ where: { id } }))) {
+  if (!(await prisma.city.findUnique({ where: { id, ...LIVE } }))) {
     return NextResponse.json({ error: "Stadt nicht gefunden" }, { status: 404 });
   }
   const slug = slugify(name);

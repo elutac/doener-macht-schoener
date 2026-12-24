@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { LIVE, LIVE_PHOTO } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { resolvePlace } from "@/lib/places";
 import { parseShopFields } from "@/lib/shopInput";
-import { removeUploads } from "@/lib/uploads";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, { params }: Ctx) {
   const { id } = await params;
   const shop = await prisma.shop.findUnique({
-    where: { id },
+    where: { id, ...LIVE },
     include: {
-      ratings: { include: { user: { select: { name: true } }, photos: true } },
-      photos: true,
+      ratings: { where: LIVE, include: { user: { select: { name: true } }, photos: { where: LIVE } } },
+      photos: { where: LIVE_PHOTO },
       city: true,
       district: true,
     },
@@ -26,6 +26,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
+  if (!(await prisma.shop.findUnique({ where: { id, ...LIVE } }))) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   const body = await req.json().catch(() => ({}));
   const parsed = parseShopFields(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
@@ -48,16 +51,8 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  if (!(await prisma.shop.findUnique({ where: { id } }))) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-  // Ratings and photos cascade in the DB; collect filenames inside the same
-  // transaction so a photo uploaded meanwhile can't leave an orphaned file.
-  const photos = await prisma.$transaction(async (tx) => {
-    const ps = await tx.photo.findMany({ where: { shopId: id }, select: { filename: true } });
-    await tx.shop.delete({ where: { id } });
-    return ps;
-  });
-  await removeUploads(photos.map((p) => p.filename));
+  // Soft delete: ratings, photos and image files stay and come back when the shop is restored.
+  const { count } = await prisma.shop.updateMany({ where: { id, ...LIVE }, data: { deletedAt: new Date() } });
+  if (count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
