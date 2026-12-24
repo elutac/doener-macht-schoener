@@ -8,6 +8,7 @@ describe("findMapsUrl", () => {
   it("finds the link inside a share text", () => {
     expect(findMapsUrl("Imren Grill\nhttps://maps.app.goo.gl/AbC123?g_st=ic")?.href).toBe("https://maps.app.goo.gl/AbC123?g_st=ic");
     expect(findMapsUrl("maps.app.goo.gl/AbC123")?.href).toBe("https://maps.app.goo.gl/AbC123");
+    expect(findMapsUrl("(siehe https://maps.app.goo.gl/AbC123).")?.href).toBe("https://maps.app.goo.gl/AbC123");
   });
 
   it.each([

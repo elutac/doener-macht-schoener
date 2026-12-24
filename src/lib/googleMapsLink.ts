@@ -17,7 +17,8 @@ const GOOGLE_HOST = /^(?:(?:www|maps)\.)?google\.(?:com|de|at|ch|li|lu|nl|be|fr|
 
 /** Share texts often look like "Imren Grill https://maps.app.goo.gl/…", so pick the Maps link out of any text. */
 export function findMapsUrl(text: string): URL | null {
-  for (const [candidate] of text.matchAll(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?\/[^\s<>"]*/gi)) {
+  for (const [match] of text.matchAll(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?\/[^\s<>"]*/gi)) {
+    const candidate = match.replace(/[.,;:!?)]+$/, "");
     const url = toMapsUrl(/^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`);
     if (url) return url;
   }
