@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { reverseGeocode } from "@/lib/geocode";
 import { resolvePlace } from "@/lib/places";
+import { validPosition } from "@/lib/shopInput";
 
 const str = (v: unknown, max = 300) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!osmId || !/^(node|way|relation)\/\d+$/.test(osmId) || !name) {
     return NextResponse.json({ error: "Ungültiger Eintrag" }, { status: 400 });
   }
-  if (typeof p.lat !== "number" || typeof p.lng !== "number") {
+  if (!validPosition(p.lat, p.lng)) {
     return NextResponse.json({ error: "Position fehlt" }, { status: 400 });
   }
 

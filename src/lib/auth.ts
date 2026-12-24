@@ -1,18 +1,25 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db";
+import { authSecret } from "./authSecret";
 
 const COOKIE_NAME = "doener_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-function secret(): Uint8Array {
-  const s = process.env.AUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET is not set");
-  return new TextEncoder().encode(s);
+/**
+ * Ties a session to the current password: once the password changes (or the
+ * account is gone), every older session cookie stops working.
+ */
+function passwordStamp(passwordHash: string): string {
+  return createHmac("sha256", authSecret()).update(passwordHash).digest("base64url");
 }
+
+/** Compared against when the email is unknown, so both cases take equally long. */
+const DUMMY_HASH = bcrypt.hashSync("no such user", 10);
 
 export interface SessionUser {
   id: string;
@@ -36,18 +43,21 @@ export async function verifyCredentials(
   password: string
 ): Promise<SessionUser | null> {
   const user = await findUserByEmail(email);
-  if (!user) return null;
-  const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) return null;
+  const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user || !ok) return null;
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
 export async function createSession(user: SessionUser): Promise<void> {
-  const token = await new SignJWT({ ...user })
+  const { passwordHash } = await prisma.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: { passwordHash: true },
+  });
+  const token = await new SignJWT({ id: user.id, stamp: passwordStamp(passwordHash) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
-    .sign(secret());
+    .sign(authSecret());
 
   const store = await cookies();
   store.set(COOKIE_NAME, token, {
@@ -68,17 +78,16 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
   if (!token) return null;
+  let payload;
   try {
-    const { payload } = await jwtVerify(token, secret());
-    return {
-      id: String(payload.id),
-      name: String(payload.name),
-      email: String(payload.email),
-      role: String(payload.role),
-    };
+    ({ payload } = await jwtVerify(token, authSecret()));
   } catch {
     return null;
   }
+  if (typeof payload.id !== "string") return null;
+  const user = await prisma.user.findUnique({ where: { id: payload.id } });
+  if (!user || payload.stamp !== passwordStamp(user.passwordHash)) return null;
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
 /** For pages that edit data: redirect guests to the login page. */

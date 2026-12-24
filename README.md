@@ -57,7 +57,7 @@ Konten stehen nur in der Datenbank, nie in Env-Variablen. Es gibt keine offene R
 - **Erster Nutzer** auf leerer DB: `npm run users -- create --name … --email …` (Docker: `./users.sh create …`)
 - **Alle weiteren**: eingeloggt unter `/account` einen Einladungslink erstellen. Der Link funktioniert einmal,
   läuft nach 7 Tagen ab und es wird nur sein SHA-256-Hash gespeichert.
-- **Passwort ändern**: unter `/account`
+- **Passwort ändern**: unter `/account` (meldet alle anderen Geräte ab)
 - **Passwort vergessen**: `./users.sh set-password --email …` im Container (z. B. Coolify-Terminal)
 - **Übersicht**: `./users.sh list`
 
