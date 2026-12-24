@@ -109,7 +109,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const perUser = activeRaters.map((n) => {
     const rs = ratings.filter((r) => r.user.name === n);
-    return { name: n, count: rs.length, avg: average(rs.map((r) => r.overall)), veggie: rs.filter((r) => r.kind === "veggie").length };
+    return { id: rs[0].userId, name: n, count: rs.length, avg: average(rs.map((r) => r.overall)), veggie: rs.filter((r) => r.kind === "veggie").length };
   });
 
   const eaten = consumptionBreakdown(ratings);
@@ -193,7 +193,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <SectionTitle>Bewerter</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2">
             {perUser.map((u) => (
-              <div key={u.name} className="card flex items-center gap-4 p-4">
+              <Link key={u.id} href={`/users/${u.id}`} className="card card-hover flex items-center gap-4 p-4">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold text-night" style={{ background: userColor(u.name, raterNames) }}>
                   {u.name.slice(0, 1)}
                 </span>
@@ -202,7 +202,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <div className="text-xs text-ink/50">{u.count} Bewertungen · {u.veggie} veggie</div>
                   <div className="text-xs text-ink/50">vergibt im Schnitt <span className="font-semibold text-gold">{formatScore(u.avg, 2)}</span></div>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </section>

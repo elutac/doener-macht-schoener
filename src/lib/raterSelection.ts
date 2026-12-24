@@ -7,20 +7,37 @@ export interface RaterOption {
   name: string;
 }
 
-/**
- * Turns the cookie value into the selected user ids, or null for "everyone".
- * Unknown ids are dropped; an empty or complete selection means everyone.
- */
-export function parseRaterSelection(value: string | undefined, users: RaterOption[]): string[] | null {
-  if (!value) return null;
-  const known = new Set(users.map((u) => u.id));
-  const ids = [...new Set(value.split(",").map((s) => s.trim()))].filter((id) => known.has(id));
-  if (ids.length === 0 || ids.length === known.size) return null;
-  return users.filter((u) => ids.includes(u.id)).map((u) => u.id);
+export interface RaterGroup {
+  id: string;
+  name: string;
+  members: RaterOption[];
 }
 
-export function serializeRaterSelection(ids: string[] | null): string {
-  return ids && ids.length ? ids.join(",") : "";
+export interface RaterSelection {
+  groupId: string;
+  /** Selected members, in group order; all of them unless some were deselected. */
+  ids: string[];
+}
+
+/**
+ * Turns the cookie value ("group" or "group:user,user") into a selection, or
+ * null for "everyone". `groups` must be the viewer's own groups: anything else
+ * (left groups, strangers, cookies from before groups existed) is ignored.
+ */
+export function parseRaterSelection(value: string | undefined, groups: RaterGroup[]): RaterSelection | null {
+  if (!value) return null;
+  const [groupId, members] = value.split(":");
+  const group = groups.find((g) => g.id === groupId);
+  if (!group) return null;
+  const all = group.members.map((m) => m.id);
+  const wanted = new Set(members?.split(","));
+  const ids = all.filter((id) => wanted.has(id));
+  return { groupId, ids: ids.length ? ids : all };
+}
+
+/** Whole groups are stored without members, so people who join later count automatically. */
+export function serializeRaterSelection(group: RaterGroup, ids?: string[]): string {
+  return ids && ids.length > 0 && ids.length < group.members.length ? `${group.id}:${ids.join(",")}` : group.id;
 }
 
 /** Prisma `where` for ratings under the current selection. */

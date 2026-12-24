@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { findOpenInvite } from "@/lib/invites";
-import InviteForm from "./InviteForm";
+import RegisterForm from "@/components/RegisterForm";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Einladung", robots: { index: false } };
@@ -24,7 +24,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           </p>
         </div>
         {invite ? (
-          <InviteForm token={token} />
+          <RegisterForm token={token} endpoint="/api/auth/invite" />
         ) : (
           <div className="card p-6 text-center text-sm text-ink/70">
             Dieser Einladungslink ist ungültig, wurde schon benutzt oder ist abgelaufen. Frag nach einem neuen.
