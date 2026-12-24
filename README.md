@@ -10,6 +10,8 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 🌍 **Öffentliche Ansicht** — Rankings, Läden, Städte, Karte und Statistik sind ohne Login lesbar
 - 🔐 **Login** zum Anlegen, Bewerten, Fotografieren und Verwalten (Session per httpOnly-Cookie, Login-Bremse gegen Passwort-Raten)
 - ✉️ **Einladungslinks** statt offener Registrierung: Unter `/account` erstellt man einen einmaligen Link (7 Tage gültig), dort lässt sich auch das eigene Passwort ändern
+- 👥 **Gruppen** (optional): unter `/groups` anlegen und per Link einladen (7 Tage gültig, mehrfach nutzbar, erneuerbar; auch zum Registrieren). Der Filter grenzt Rankings, Scores und Statistik auf eine Gruppe oder einzelne Mitglieder ein. Ohne Filter zählen alle Bewertungen
+- 🙂 **Profile** — jede Person hat eine öffentliche Seite mit Schnitt und Bewertungen (`/users/<id>`)
 - ⭐ **Bewerten** in 5 Kategorien mit halben Sternen (1–5), Gesamt = Mittelwert
 - 🥩🥬 **Fleisch/Veggie** pro Bewertung — jede Person kann pro Laden je eine Fleisch- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
 - 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen
@@ -154,6 +156,7 @@ src/
   app/
     (auth)/login/        Login-Seite (ohne Nav)
     (auth)/invite/       Einladungslink einlösen
+    (auth)/join/         Gruppe per Link beitreten
     (app)/               geschützte App: Übersicht, /shops, /cities, /rankings, /map, /dashboard
     api/                 shops · cities · districts · ratings · photos · geocode · auth
   components/            StarRating, MapView/MiniMap, RatingForm, charts/…

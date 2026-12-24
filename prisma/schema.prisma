@@ -22,6 +22,7 @@ model User {
   orderPresets   OrderPreset[]
   invitesCreated Invite[] @relation("InvitesCreated")
   invitedWith    Invite?  @relation("InviteUsed")
+  groups         GroupMember[]
 }
 
 model City {
@@ -183,4 +184,31 @@ model Invite {
   usedBy    User? @relation("InviteUsed", fields: [usedById], references: [id], onDelete: SetNull)
 
   @@index([createdById])
+}
+
+/// Optional circle of friends, used to narrow the shown ratings down to its members.
+/// Ratings themselves belong to a person, never to a group.
+model Group {
+  id              String    @id @default(cuid())
+  name            String
+  /// Reusable invite link. Stored in plain text (unlike Invite) so members can copy it again;
+  /// it expires, and creating a new link invalidates the old one.
+  inviteToken     String?   @unique
+  inviteExpiresAt DateTime?
+  createdAt       DateTime  @default(now())
+
+  members GroupMember[]
+}
+
+/// The longest-standing member manages the group (see src/lib/groups.ts).
+model GroupMember {
+  groupId  String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
 }
