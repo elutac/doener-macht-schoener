@@ -48,9 +48,11 @@ export default function Nav({ userName }: { userName: string | null }) {
       <nav className="sticky top-0 z-[1000] border-b border-line/70 bg-night/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16">
           <Link href="/" className="flex min-w-0 items-center gap-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-soft text-xl">🥙</span>
-            <span className="truncate whitespace-nowrap font-display text-[15px] font-bold leading-none text-ink sm:text-lg">
-              Döner <span className="text-gold">macht schöner</span>
+            {/* very narrow phones: the logged-in buttons leave room for either the icon or the title */}
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-soft text-xl ${userName ? "max-[359px]:hidden" : ""}`}>🥙</span>
+            {/* two lines wherever the header is tight: phones, and lg where the full link row appears */}
+            <span className="truncate font-display text-[13px] font-bold leading-tight text-ink sm:text-lg lg:text-sm xl:text-lg">
+              Döner <span className="block text-gold sm:inline lg:block xl:inline">macht schöner</span>
             </span>
           </Link>
 
@@ -101,7 +103,7 @@ export default function Nav({ userName }: { userName: string | null }) {
                   <span className={`flex h-8 w-8 items-center justify-center rounded-full bg-raised text-xs font-bold text-gold ${pathname === "/account" ? "ring-1 ring-gold" : ""}`}>
                     {userName.slice(0, 1)}
                   </span>
-                  <span className="hidden text-sm text-ink/70 md:inline">{userName}</span>
+                  <span className="hidden text-sm text-ink/70 md:inline lg:hidden xl:inline">{userName}</span>
                 </Link>
                 <button onClick={logout} className="btn-ghost h-10 w-10 p-0" aria-label="Abmelden" title="Abmelden">
                   <LogOut size={18} />
