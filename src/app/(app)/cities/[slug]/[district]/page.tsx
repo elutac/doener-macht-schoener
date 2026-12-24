@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
 import { getRaterFilter } from "@/lib/raterFilter";
@@ -20,7 +21,7 @@ type Params = { slug: string; district: string };
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug, district } = await params;
-  const city = await prisma.city.findUnique({ where: { slug } });
+  const city = await prisma.city.findUnique({ where: { slug, ...LIVE } });
   const d = city ? await prisma.district.findUnique({ where: { cityId_slug: { cityId: city.id, slug: district } } }) : null;
   return { title: d ? `${d.name}, ${city!.name}` : "Stadtteil" };
 }
@@ -36,7 +37,7 @@ export default async function DistrictPage({
   const k = (await searchParams).kind;
   const kind: KindFilter = k === "normal" || k === "veggie" ? k : "all";
   const user = await getCurrentUser();
-  const city = await prisma.city.findUnique({ where: { slug } });
+  const city = await prisma.city.findUnique({ where: { slug, ...LIVE } });
   if (!city) notFound();
   const district = await prisma.district.findUnique({
     where: { cityId_slug: { cityId: city.id, slug: dslug } },

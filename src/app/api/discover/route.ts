@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { requireAdmin } from "@/lib/auth";
 import { findDoenerPlaces } from "@/lib/overpass";
 import { findCityArea } from "@/lib/geocode";
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Mark places that are already in the app (same OSM id, or same-ish name within ~80 m).
-  const shops = await prisma.shop.findMany({ select: { id: true, name: true, lat: true, lng: true, osmId: true } });
+  const shops = await prisma.shop.findMany({ where: LIVE, select: { id: true, name: true, lat: true, lng: true, osmId: true } });
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]/g, "");
   const results = places
     .map((p) => {

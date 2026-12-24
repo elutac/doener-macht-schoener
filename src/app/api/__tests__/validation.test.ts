@@ -69,7 +69,7 @@ describe("POST /api/ratings", () => {
     const { rating } = await res.json();
     expect(rating).toMatchObject({ shopId: "s1", userId: "u1", kind: "normal", overall: 4.4, priceEuro: 7.5, comment: "lecker" });
     expect(prisma.rating.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { shopId_userId_kind: { shopId: "s1", userId: "u1", kind: "normal" } } })
+      expect.objectContaining({ where: { shopId_userId_kind_trashKey: { shopId: "s1", userId: "u1", kind: "normal", trashKey: "" } } })
     );
   });
 

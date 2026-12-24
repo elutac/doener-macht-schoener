@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCityOptions } from "@/lib/cities";
 import { requireUser } from "@/lib/auth";
 import ShopForm from "@/components/ShopForm";
@@ -17,7 +18,7 @@ export default async function NewShopPage({
   const user = await requireUser("/shops/new");
   const sp = await searchParams;
   const cities = await getCityOptions();
-  const city = sp.city ? await prisma.city.findUnique({ where: { slug: sp.city } }) : null;
+  const city = sp.city ? await prisma.city.findUnique({ where: { slug: sp.city, ...LIVE } }) : null;
   const district =
     city && sp.district
       ? await prisma.district.findUnique({ where: { cityId_slug: { cityId: city.id, slug: sp.district } } })

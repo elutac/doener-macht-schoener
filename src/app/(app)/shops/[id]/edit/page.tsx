@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCityOptions } from "@/lib/cities";
 import { requireUser } from "@/lib/auth";
 import ShopForm from "@/components/ShopForm";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Laden bearbeiten" };
 export default async function EditShopPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requireUser(`/shops/${id}/edit`);
-  const shop = await prisma.shop.findUnique({ where: { id }, include: { city: true, district: true } });
+  const shop = await prisma.shop.findUnique({ where: { id, ...LIVE }, include: { city: true, district: true } });
   if (!shop) notFound();
   const cities = await getCityOptions();
 

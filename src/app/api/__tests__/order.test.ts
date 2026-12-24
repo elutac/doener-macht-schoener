@@ -8,7 +8,6 @@ const { currentUser } = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => currentUser.value }));
-vi.mock("@/lib/uploads", () => ({ removeUploads: vi.fn() }));
 
 const cleanup = setupTempDatabase();
 const { prisma } = await import("@/lib/db");

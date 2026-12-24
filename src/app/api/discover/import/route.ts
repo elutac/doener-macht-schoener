@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { reverseGeocode } from "@/lib/geocode";
 import { resolvePlace } from "@/lib/places";
 import { validPosition } from "@/lib/shopInput";
+import { restoreShop } from "@/lib/trash";
 
 const str = (v: unknown, max = 300) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
@@ -24,6 +25,12 @@ export async function POST(req: NextRequest) {
   }
 
   const dup = await prisma.shop.findUnique({ where: { osmId } });
+  if (dup?.deletedAt) {
+    // Same place again: bring the deleted shop back with its ratings and photos.
+    await restoreShop(dup.id);
+    const shop = await prisma.shop.findUnique({ where: { id: dup.id }, include: { city: true, district: true } });
+    return NextResponse.json({ shop, restored: true });
+  }
   if (dup) return NextResponse.json({ error: "Schon vorhanden", shop: dup }, { status: 409 });
 
   // OSM often lacks city/district tags → ask Nominatim (rate-limited internally).
