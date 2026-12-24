@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { LIVE_RATING } from "@/lib/softDelete";
 import { average, CATEGORIES, formatEuro, formatScore, kindLabel, type CategoryKey } from "@/lib/scoring";
 import { CategoryBars, EmptyState, PageHeader, ScoreBadge, SectionTitle, StatTile } from "@/components/ui";
 
@@ -24,6 +25,7 @@ export default async function ProfilePage({ params }: Params) {
       name: true,
       createdAt: true,
       ratings: {
+        where: LIVE_RATING,
         orderBy: { visitedAt: "desc" },
         include: { shop: { select: { name: true, city: { select: { name: true } } } } },
       },
