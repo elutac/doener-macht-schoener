@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { LIVE_RATING } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { parseRatingFields } from "@/lib/ratingInput";
 import { orderUpdateFromBody } from "@/lib/order";
 import type { Kind } from "@/lib/scoring";
-import { removeUploads } from "@/lib/uploads";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -13,7 +13,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const rating = await prisma.rating.findUnique({ where: { id } });
+  const rating = await prisma.rating.findUnique({ where: { id, ...LIVE_RATING } });
   if (!rating) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (rating.userId !== user.id) {
     return NextResponse.json({ error: "Nur eigene Bewertungen bearbeiten" }, { status: 403 });
@@ -27,20 +27,16 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   return NextResponse.json({ rating: updated });
 }
 
-/** Delete your own rating together with the photos attached to it. */
+/** Soft-delete your own rating. Its photos are hidden along with it and come back with it. */
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const rating = await prisma.rating.findUnique({ where: { id }, include: { photos: true } });
+  const rating = await prisma.rating.findUnique({ where: { id, ...LIVE_RATING } });
   if (!rating) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (rating.userId !== user.id) {
     return NextResponse.json({ error: "Nur eigene Bewertungen löschen" }, { status: 403 });
   }
-  await prisma.$transaction([
-    prisma.photo.deleteMany({ where: { ratingId: id } }),
-    prisma.rating.delete({ where: { id } }),
-  ]);
-  await removeUploads(rating.photos.map((p) => p.filename));
+  await prisma.rating.update({ where: { id }, data: { deletedAt: new Date(), trashKey: id } });
   return NextResponse.json({ ok: true });
 }

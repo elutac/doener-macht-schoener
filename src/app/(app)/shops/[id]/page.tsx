@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CalendarDays, Clock, ExternalLink, Globe, Navigation, Pencil, Phone, Trophy } from "lucide-react";
 import { prettyOpeningHours } from "@/lib/hours";
 import { prisma } from "@/lib/db";
+import { LIVE, LIVE_PHOTO } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
 import { getRaterFilter } from "@/lib/raterFilter";
@@ -45,7 +46,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const shop = await prisma.shop.findUnique({ where: { id }, select: { name: true } });
+  const shop = await prisma.shop.findUnique({ where: { id, ...LIVE }, select: { name: true } });
   return { title: shop?.name ?? "Laden" };
 }
 
@@ -62,16 +63,16 @@ export default async function ShopDetailPage({
   const raters = await getRaterFilter();
 
   const shop = await prisma.shop.findUnique({
-    where: { id },
+    where: { id, ...LIVE },
     include: {
       city: true,
       district: true,
       ratings: {
-        where: ratingWhere(raters.ids),
-        include: { user: { select: { name: true } }, photos: true },
+        where: { ...LIVE, ...ratingWhere(raters.ids) },
+        include: { user: { select: { name: true } }, photos: { where: LIVE } },
         orderBy: { visitedAt: "desc" },
       },
-      photos: { orderBy: { createdAt: "desc" }, include: { rating: { include: { user: { select: { name: true } } } } } },
+      photos: { where: LIVE_PHOTO, orderBy: { createdAt: "desc" }, include: { rating: { include: { user: { select: { name: true } } } } } },
     },
   });
   if (!shop) notFound();
@@ -242,7 +243,7 @@ export default async function ShopDetailPage({
                   </Link>
                   <ConfirmDeleteButton
                     url={`/api/shops/${shop.id}`}
-                    confirmText={`„${shop.name}“ mit allen Bewertungen und Fotos löschen?`}
+                    confirmText={`„${shop.name}“ mit allen Bewertungen und Fotos löschen? Im Papierkorb (unter Konto) lässt sich der Laden wiederherstellen.`}
                     redirectTo="/shops"
                   />
                 </>
@@ -357,7 +358,7 @@ export default async function ShopDetailPage({
                             <EditRatingButton kind={r.kind as Kind} />
                             <ConfirmDeleteButton
                               url={`/api/ratings/${r.id}`}
-                              confirmText={`Deine ${r.kind === "veggie" ? "Veggie" : "Fleisch"}-Bewertung${r.photos.length ? " samt Fotos" : ""} löschen?`}
+                              confirmText={`Deine ${r.kind === "veggie" ? "Veggie" : "Fleisch"}-Bewertung${r.photos.length ? " samt Fotos" : ""} löschen? Im Papierkorb (unter Konto) kannst du sie wiederherstellen.`}
                               small
                             />
                           </>

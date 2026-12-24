@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { LIVE_PHOTO } from "@/lib/softDelete";
 import { getCurrentUser, type SessionUser } from "@/lib/auth";
-import { removeUploads } from "@/lib/uploads";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
  * photos attached to a rating belong to that rating's author.
  */
 async function loadEditable(id: string, user: SessionUser) {
-  const photo = await prisma.photo.findUnique({ where: { id }, include: { rating: true } });
+  const photo = await prisma.photo.findUnique({ where: { id, ...LIVE_PHOTO }, include: { rating: true } });
   if (!photo) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   if (photo.rating && photo.rating.userId !== user.id) {
     return {
@@ -20,7 +20,7 @@ async function loadEditable(id: string, user: SessionUser) {
       ),
     };
   }
-  return { photo };
+  return {};
 }
 
 /** Edit a photo's caption. */
@@ -43,9 +43,9 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const { photo, error } = await loadEditable(id, user);
+  const { error } = await loadEditable(id, user);
   if (error) return error;
-  await prisma.photo.delete({ where: { id } });
-  await removeUploads([photo.filename]);
+  // Soft delete; the image file stays on disk for restoring.
+  await prisma.photo.update({ where: { id }, data: { deletedAt: new Date() } });
   return NextResponse.json({ ok: true });
 }

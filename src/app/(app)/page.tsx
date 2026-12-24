@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Building2, LogIn, MessageSquare, Plus, Star, Store } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { LIVE, LIVE_RATING } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { getShopAggregates } from "@/lib/shops";
 import { getRaterFilter } from "@/lib/raterFilter";
@@ -38,13 +39,13 @@ export default async function HomePage() {
   const [shops, recent, users, cityCount] = await Promise.all([
     getShopAggregates(undefined, raters.ids),
     prisma.rating.findMany({
-      where: ratingWhere(raters.ids),
+      where: { ...LIVE_RATING, ...ratingWhere(raters.ids) },
       take: 8,
       orderBy: { createdAt: "desc" },
       include: { user: { select: { name: true } }, shop: { select: { id: true, name: true, city: { select: { name: true } } } } },
     }),
-    prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, _count: { select: { ratings: true } } } }),
-    prisma.city.count(),
+    prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, _count: { select: { ratings: { where: LIVE_RATING } } } } }),
+    prisma.city.count({ where: LIVE }),
   ]);
   const raterNames = users.map((u) => u.name);
 

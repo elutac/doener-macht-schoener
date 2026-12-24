@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import PasswordForm from "./PasswordForm";
 import InviteManager from "./InviteManager";
+import TrashLink from "./TrashLink";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Konto" };
@@ -20,6 +21,7 @@ export default async function AccountPage() {
       </div>
       <PasswordForm />
       <InviteManager />
+      <TrashLink />
     </div>
   );
 }

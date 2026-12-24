@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { LIVE, LIVE_PHOTO } from "@/lib/softDelete";
 import { average, CATEGORIES, type CategoryKey } from "@/lib/scoring";
 import { ratingWhere } from "@/lib/raterSelection";
 
@@ -33,8 +34,8 @@ export interface ShopAggregate {
 }
 
 const shopInclude = {
-  ratings: { include: { user: { select: { name: true } } } },
-  photos: { orderBy: { createdAt: "desc" as const }, select: { filename: true } },
+  ratings: { where: LIVE, include: { user: { select: { name: true } } } },
+  photos: { where: LIVE_PHOTO, orderBy: { createdAt: "desc" as const }, select: { filename: true } },
   city: true,
   district: { include: { borough: true } },
 } as const;
@@ -100,8 +101,8 @@ export async function getShopAggregates(
   raterIds?: string[] | null
 ): Promise<ShopAggregate[]> {
   const shops = await prisma.shop.findMany({
-    where,
-    include: raterIds ? { ...shopInclude, ratings: { ...shopInclude.ratings, where: ratingWhere(raterIds) } } : shopInclude,
+    where: { ...where, ...LIVE },
+    include: { ...shopInclude, ratings: { ...shopInclude.ratings, where: { ...LIVE, ...ratingWhere(raterIds ?? null) } } },
     orderBy: { createdAt: "desc" },
   });
   return shops.map(aggregateShop);

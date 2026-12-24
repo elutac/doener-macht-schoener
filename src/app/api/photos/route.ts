@@ -3,6 +3,7 @@ import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/db";
+import { LIVE } from "@/lib/softDelete";
 import { getCurrentUser } from "@/lib/auth";
 import { MIME, UPLOAD_DIR, sniffImageExt } from "@/lib/uploads";
 import { blankGps } from "@/lib/photoPrivacy";
@@ -32,13 +33,13 @@ export async function POST(req: NextRequest) {
   if (files.length > MAX_FILES) {
     return NextResponse.json({ error: `Höchstens ${MAX_FILES} Fotos auf einmal` }, { status: 400 });
   }
-  if (typeof shopId !== "string" || !(await prisma.shop.findUnique({ where: { id: shopId } }))) {
+  if (typeof shopId !== "string" || !(await prisma.shop.findUnique({ where: { id: shopId, ...LIVE } }))) {
     return NextResponse.json({ error: "Laden nicht gefunden" }, { status: 400 });
   }
   // A photo may only be attached to the uploader's own rating of this shop.
   const rid = typeof ratingId === "string" && ratingId ? ratingId : null;
   if (rid) {
-    const rating = await prisma.rating.findUnique({ where: { id: rid } });
+    const rating = await prisma.rating.findUnique({ where: { id: rid, ...LIVE } });
     if (!rating || rating.shopId !== shopId || rating.userId !== user.id) {
       return NextResponse.json({ error: "Bewertung nicht gefunden" }, { status: 400 });
     }
