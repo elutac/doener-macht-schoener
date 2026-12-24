@@ -98,3 +98,32 @@ export async function findCityArea(name: string): Promise<CityArea | null> {
   if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
   return pickCityArea((await res.json()) as NominatimPlace[]);
 }
+
+export interface PlaceDetails {
+  website?: string;
+  phone?: string;
+  openingHours?: string;
+}
+
+/** Contact details of a named shop within about 150 m, if OpenStreetMap knows it. */
+export async function findPlaceDetails(name: string, lat: number, lng: number): Promise<PlaceDetails | null> {
+  const dLat = 0.00135;
+  const dLng = dLat / Math.max(Math.cos((lat * Math.PI) / 180), 0.01);
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("q", name);
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("extratags", "1");
+  url.searchParams.set("viewbox", [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map((n) => n.toFixed(6)).join(","));
+  url.searchParams.set("bounded", "1");
+  url.searchParams.set("limit", "5");
+  const res = await nominatimFetch(url);
+  if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
+  const items = (await res.json()) as Array<{ category?: string; extratags?: Record<string, string> | null }>;
+  const t = items.find((i) => i.category === "amenity" || i.category === "shop")?.extratags;
+  if (!t) return null;
+  return {
+    website: t.website ?? t["contact:website"],
+    phone: t.phone ?? t["contact:phone"],
+    openingHours: t.opening_hours,
+  };
+}

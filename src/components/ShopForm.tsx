@@ -4,7 +4,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Crosshair, Loader2, MapPin, RefreshCw, Search } from "lucide-react";
+import MapsLinkImport from "@/components/MapsLinkImport";
 import type { GeocodeResult } from "@/lib/geocode";
+import type { ShopFromLink } from "@/lib/shopFromLink";
 import { slugify } from "@/lib/slug";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -120,6 +122,27 @@ export default function ShopForm({
     setMoved(false);
   }
 
+  /** Takes over what the link gave us; fields it doesn't know keep their value. */
+  function applyLink(p: ShopFromLink) {
+    setV((old) => ({
+      ...old,
+      name: p.name ?? old.name,
+      address: p.address ?? old.address,
+      // A new address without a position must not keep the pin of the previous one.
+      lat: p.lat ?? (p.address ? null : old.lat),
+      lng: p.lng ?? (p.address ? null : old.lng),
+      cityName: p.cityName ?? old.cityName,
+      districtName: p.cityName ? p.districtName ?? "" : old.districtName,
+      website: p.website ?? old.website,
+      phone: p.phone ?? old.phone,
+      openingHours: p.openingHours ?? old.openingHours,
+    }));
+    setResults([]);
+    setQuery("");
+    setMoved(false);
+    setError(null);
+  }
+
   async function reverse(lat: number, lng: number) {
     const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
     const data = await res.json();
@@ -227,6 +250,8 @@ export default function ShopForm({
   return (
     <form onSubmit={save} className="grid gap-6 lg:grid-cols-[1fr_1.1fr] lg:items-start">
       <div className="card space-y-5 p-5 sm:p-6">
+        {!editing && <MapsLinkImport onImport={applyLink} />}
+
         <div>
           <label className="label" htmlFor="name">Name</label>
           <input

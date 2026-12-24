@@ -17,6 +17,7 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen
 - 🏆 **Rankings** auf drei Ebenen: **insgesamt**, **pro Stadt** und **pro Stadtteil** — filterbar nach Fleisch/Veggie und Kategorie
 - 🔎 **Läden finden**: Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung
+- 🔗 **Google-Maps-Link einfügen** beim Anlegen: Name, Adresse, Position und Stadt werden ausgefüllt (ohne API-Key; Telefon, Website und Öffnungszeiten nur, wenn OpenStreetMap den Laden kennt)
 - 📍 **Laden anlegen** mit Live-Adresssuche, „Mein Standort“, verschiebbarem Pin; Stadt & Stadtteil werden automatisch erkannt
 - 🗺️ **Karte** mit MapLibre GL + OpenFreeMap-Vektorkacheln (kostenlos, ohne API-Key), eigener dunkler Stil, Filter nach Stadt, Art und Mindestscore
 - 📊 **Statistik**: Radar Fleisch vs. Veggie, Bewerter-Vergleich (beliebig viele Personen), Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten

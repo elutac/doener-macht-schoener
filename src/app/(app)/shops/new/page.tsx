@@ -30,7 +30,7 @@ export default async function NewShopPage({
         title="Laden hinzufügen"
         subtitle={
           <>
-            Adresse suchen, Pin setzen, fertig.{" "}
+            Google-Maps-Link einfügen oder Adresse suchen, fertig.{" "}
             <Link href="/shops/discover" className="text-gold hover:underline">Oder Läden automatisch finden →</Link>
           </>
         }
