@@ -4,7 +4,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-export default function InviteForm({ token }: { token: string }) {
+/** Sign-up through an invite link. `endpoint` redeems the token and logs the new user in. */
+export default function RegisterForm({
+  token,
+  endpoint,
+  redirectTo = "/",
+  submitLabel = "Konto anlegen",
+}: {
+  token: string;
+  endpoint: string;
+  redirectTo?: string;
+  submitLabel?: string;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -18,7 +29,7 @@ export default function InviteForm({ token }: { token: string }) {
     setError(null);
     if (password !== repeat) return setError("Die Passwörter stimmen nicht überein");
     setLoading(true);
-    const res = await fetch("/api/auth/invite", {
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, name, email, password }),
@@ -29,7 +40,7 @@ export default function InviteForm({ token }: { token: string }) {
       setLoading(false);
       return;
     }
-    router.replace("/");
+    router.replace(redirectTo);
     router.refresh();
   }
 
@@ -57,7 +68,7 @@ export default function InviteForm({ token }: { token: string }) {
       </div>
       {error && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
       <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
-        {loading && <Loader2 size={16} className="animate-spin" />} Konto anlegen
+        {loading && <Loader2 size={16} className="animate-spin" />} {submitLabel}
       </button>
     </form>
   );

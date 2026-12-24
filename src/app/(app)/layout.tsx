@@ -9,7 +9,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <>
       <Nav userName={user?.name ?? null} />
       <main className="mx-auto max-w-6xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-5 sm:pt-10 lg:pb-16">
-        <RaterFilterBar users={raters.users} selected={raters.ids} />
+        {/* Guests have no groups, so they always see everyone's ratings. */}
+        {user && <RaterFilterBar groups={raters.groups} selection={raters.selection} />}
         {children}
       </main>
     </>

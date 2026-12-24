@@ -342,7 +342,7 @@ export default async function ShopDetailPage({
                         </span>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold">{r.user.name}</span>
+                            <Link href={`/users/${r.userId}`} className="font-semibold hover:text-gold">{r.user.name}</Link>
                             <span className={r.kind === "veggie" ? "chip-veg" : "chip-meat"}>{kindLabel(r.kind)}</span>
                             {consumptionLabel(r.consumption) && <span className="chip">{consumptionLabel(r.consumption)}</span>}
                           </div>

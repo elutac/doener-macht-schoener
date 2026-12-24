@@ -4,7 +4,9 @@ import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
+
+vi.setConfig({ testTimeout: 30_000 }); // runs the Prisma CLI several times
 
 const MIGRATION = "20261224160000_admins";
 const dir = mkdtempSync(join(tmpdir(), "doener-admin-migration-"));

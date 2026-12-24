@@ -8,30 +8,46 @@ const cleanup = setupTempDatabase();
 const { prisma } = await import("@/lib/db");
 const { getShopAggregates } = await import("@/lib/shops");
 
-const users = [
-  { id: "u1", name: "Alex" },
-  { id: "u2", name: "Sam" },
-  { id: "u3", name: "Mia" },
+const groups = [
+  {
+    id: "g1",
+    name: "Büro",
+    members: [
+      { id: "u1", name: "Alex" },
+      { id: "u2", name: "Sam" },
+      { id: "u3", name: "Mia" },
+    ],
+  },
+  { id: "g2", name: "Solo", members: [{ id: "u1", name: "Alex" }] },
 ];
 
 describe("parseRaterSelection", () => {
-  it("treats a missing, empty or complete selection as everyone", () => {
-    expect(parseRaterSelection(undefined, users)).toBeNull();
-    expect(parseRaterSelection("", users)).toBeNull();
-    expect(parseRaterSelection("u1,u2,u3", users)).toBeNull();
+  it("means everyone without a cookie or for a group the viewer is not in", () => {
+    expect(parseRaterSelection(undefined, groups)).toBeNull();
+    expect(parseRaterSelection("", groups)).toBeNull();
+    expect(parseRaterSelection("fremd", groups)).toBeNull();
+    expect(parseRaterSelection("g1", [])).toBeNull();
   });
 
-  it("keeps known ids in account order and drops unknown or duplicate ones", () => {
-    expect(parseRaterSelection("u3,u1,ghost,u1", users)).toEqual(["u1", "u3"]);
-    expect(parseRaterSelection("ghost", users)).toBeNull();
+  it("ignores cookies from the old per-person filter", () => {
+    expect(parseRaterSelection("u1,u2", groups)).toBeNull();
+    expect(parseRaterSelection("u1", groups)).toBeNull();
   });
 
-  it("round-trips through the cookie value", () => {
-    expect(parseRaterSelection(serializeRaterSelection(["u1", "u2"]), users)).toEqual(["u1", "u2"]);
-    expect(serializeRaterSelection(null)).toBe("");
+  it("selects the whole group or some of its members, never outsiders", () => {
+    expect(parseRaterSelection("g1", groups)).toEqual({ groupId: "g1", ids: ["u1", "u2", "u3"] });
+    expect(parseRaterSelection("g1:u3,u1,ghost,u1", groups)).toEqual({ groupId: "g1", ids: ["u1", "u3"] });
+    expect(parseRaterSelection("g1:ghost", groups)).toEqual({ groupId: "g1", ids: ["u1", "u2", "u3"] });
   });
 
-  it("builds a Prisma filter only when someone is deselected", () => {
+  it("round-trips, storing members only for a partial selection", () => {
+    const value = serializeRaterSelection(groups[0], ["u1", "u2"]);
+    expect(parseRaterSelection(value, groups)?.ids).toEqual(["u1", "u2"]);
+    expect(serializeRaterSelection(groups[0])).toBe("g1");
+    expect(serializeRaterSelection(groups[0], ["u1", "u2", "u3"])).toBe("g1");
+  });
+
+  it("builds a Prisma filter only when a group is selected", () => {
     expect(ratingWhere(null)).toBeUndefined();
     expect(ratingWhere(["u1"])).toEqual({ userId: { in: ["u1"] } });
   });

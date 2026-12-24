@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { UserRound, Users } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import PasswordForm from "./PasswordForm";
@@ -18,6 +20,10 @@ export default async function AccountPage() {
           Du kannst Läden, Städte und Stadtteile löschen und „Läden finden“ nutzen.
         </p>
       )}
+      <div className="grid grid-cols-2 gap-3">
+        <Link href="/groups" className="btn py-3"><Users size={16} className="text-gold" /> Meine Gruppen</Link>
+        <Link href={`/users/${user.id}`} className="btn py-3"><UserRound size={16} className="text-gold" /> Mein Profil</Link>
+      </div>
       <PasswordForm />
       <InviteManager />
     </div>

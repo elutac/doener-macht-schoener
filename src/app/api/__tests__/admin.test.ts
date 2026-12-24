@@ -17,6 +17,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/lib/geocode", () => ({ findCityArea, reverseGeocode: vi.fn() }));
 
+vi.setConfig({ testTimeout: 30_000 }); // the CLI tests start several processes
 process.env.AUTH_SECRET = "test-secret";
 const cleanup = setupTempDatabase();
 const { prisma } = await import("@/lib/db");
