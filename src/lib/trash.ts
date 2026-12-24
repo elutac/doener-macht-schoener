@@ -5,9 +5,9 @@ import { LIVE } from "@/lib/softDelete";
 
 export type TrashType = "shop" | "rating" | "photo";
 
-/** Who may see and restore deleted shops: the same people who may delete them. */
+/** Who may see and restore deleted shops: the admins, who are also the only ones to delete them. */
 export function canRestoreShops(user: SessionUser | null): boolean {
-  return user !== null;
+  return user?.isAdmin ?? false;
 }
 
 interface PhotoState {

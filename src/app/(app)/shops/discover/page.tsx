@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/auth";
 import { getCityOptions } from "@/lib/cities";
 import { PageHeader } from "@/components/ui";
 import DiscoverClient from "./DiscoverClient";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Läden finden" };
 
 export default async function DiscoverPage() {
-  await requireUser("/shops/discover");
+  await requireAdminPage("/shops/discover", "/shops");
   const cities = await getCityOptions();
   return (
     <div>

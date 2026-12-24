@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { LIVE, LIVE_PHOTO } from "@/lib/softDelete";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, requireAdmin } from "@/lib/auth";
 import { resolvePlace } from "@/lib/places";
 import { parseShopFields } from "@/lib/shopInput";
 
@@ -48,8 +48,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 }
 
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { error } = await requireAdmin();
+  if (error) return error;
   const { id } = await params;
   // Soft delete: ratings, photos and image files stay and come back when the shop is restored.
   const { count } = await prisma.shop.updateMany({ where: { id, ...LIVE }, data: { deletedAt: new Date() } });

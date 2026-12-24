@@ -15,7 +15,7 @@ export default async function NewShopPage({
 }: {
   searchParams: Promise<{ city?: string; district?: string }>;
 }) {
-  await requireUser("/shops/new");
+  const user = await requireUser("/shops/new");
   const sp = await searchParams;
   const cities = await getCityOptions();
   const city = sp.city ? await prisma.city.findUnique({ where: { slug: sp.city, ...LIVE } }) : null;
@@ -32,7 +32,9 @@ export default async function NewShopPage({
         subtitle={
           <>
             Google-Maps-Link einfügen oder Adresse suchen, fertig.{" "}
-            <Link href="/shops/discover" className="text-gold hover:underline">Oder Läden automatisch finden →</Link>
+            {user.isAdmin && (
+              <Link href="/shops/discover" className="text-gold hover:underline">Oder Läden automatisch finden →</Link>
+            )}
           </>
         }
       />

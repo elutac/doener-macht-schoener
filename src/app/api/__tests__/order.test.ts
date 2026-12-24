@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { setupTempDatabase } from "@/test/sqlite";
 
 const { currentUser } = vi.hoisted(() => ({
-  currentUser: { value: null as null | { id: string; name: string; email: string; role: string } },
+  currentUser: { value: null as null | { id: string; name: string; email: string; role: string; isAdmin: boolean } },
 }));
 
 vi.mock("server-only", () => ({}));
@@ -29,7 +29,7 @@ let shopId = "";
 
 beforeAll(async () => {
   const u = await prisma.user.create({ data: { name: "Alex", email: "a@x", passwordHash: "x" } });
-  currentUser.value = { id: u.id, name: u.name, email: u.email, role: u.role };
+  currentUser.value = { id: u.id, name: u.name, email: u.email, role: u.role, isAdmin: u.isAdmin };
   const city = await prisma.city.create({ data: { name: "Teststadt", slug: "teststadt" } });
   shopId = (await prisma.shop.create({ data: { name: "Test", address: "Str. 1", lat: 0, lng: 0, cityId: city.id } })).id;
 });

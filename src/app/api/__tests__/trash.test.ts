@@ -5,11 +5,16 @@ import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupTempDatabase } from "@/test/sqlite";
 
-type U = { id: string; name: string; email: string; role: string };
+type U = { id: string; name: string; email: string; role: string; isAdmin: boolean };
 const { currentUser } = vi.hoisted(() => ({ currentUser: { value: null as null | U } }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => currentUser.value }));
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: async () => currentUser.value,
+  // The real check is covered in admin.test.ts.
+  requireAdmin: async () =>
+    currentUser.value?.isAdmin ? { user: currentUser.value } : { error: new Response(null, { status: 403 }) },
+}));
 
 const uploads = mkdtempSync(join(tmpdir(), "doener-trash-"));
 process.env.UPLOAD_DIR = uploads;
@@ -41,7 +46,7 @@ beforeEach(async () => {
   await prisma.shop.deleteMany();
   await prisma.city.deleteMany();
   await prisma.user.deleteMany();
-  alex = await prisma.user.create({ data: { name: "Alex", email: "a@x", passwordHash: "x" } });
+  alex = await prisma.user.create({ data: { name: "Alex", email: "a@x", passwordHash: "x", isAdmin: true } });
   sam = await prisma.user.create({ data: { name: "Sam", email: "s@x", passwordHash: "x" } });
   currentUser.value = alex;
   cityId = (await prisma.city.create({ data: { name: "Teststadt", slug: "teststadt" } })).id;
@@ -77,6 +82,15 @@ describe("deleting a shop", () => {
     expect((await restore("shop", shopId)).status).toBe(200);
     expect(await getShopAggregates()).toMatchObject([{ id: shopId, ratingCount: 1, photoCount: 2 }]);
     expect(existsSync(join(uploads, "shop.png"))).toBe(true);
+  });
+
+  it("can only be seen and undone by admins", async () => {
+    await deleteShop(req(), ctx(shopId));
+    expect((await getTrash(sam)).shops).toEqual([]);
+    currentUser.value = sam;
+    expect((await restore("shop", shopId)).status).toBe(404);
+    expect((await importShop(req({ osmId: "node/1", name: "Test", lat: 0, lng: 0 }))).status).toBe(403);
+    expect(await getShopAggregates()).toEqual([]);
   });
 
   it("does not bring back a rating that was deleted before", async () => {

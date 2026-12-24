@@ -17,8 +17,11 @@ export default function ShopBrowser({
   initialCity = "",
   initialDistrict = "",
   canEdit,
+  canDiscover,
 }: {
   canEdit: boolean;
+  /** "Läden finden" is for admins only. */
+  canDiscover: boolean;
   shops: ShopAggregate[];
   initialCity?: string;
   initialDistrict?: string;
@@ -104,8 +107,8 @@ export default function ShopBrowser({
         action={
           canEdit && (
             <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/shops/discover" className="btn-primary">Dönerläden einer Stadt finden</Link>
-              <Link href="/shops/new" className="btn">Manuell anlegen</Link>
+              {canDiscover && <Link href="/shops/discover" className="btn-primary">Dönerläden einer Stadt finden</Link>}
+              <Link href="/shops/new" className={canDiscover ? "btn" : "btn-primary"}>Manuell anlegen</Link>
             </div>
           )
         }

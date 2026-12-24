@@ -14,9 +14,9 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 🙂 **Profile** — jede Person hat eine öffentliche Seite mit Schnitt und Bewertungen (`/users/<id>`)
 - ⭐ **Bewerten** in 5 Kategorien mit halben Sternen (1–5), Gesamt = Mittelwert
 - 🥩🥬 **Fleisch/Veggie** pro Bewertung — jede Person kann pro Laden je eine Fleisch- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
-- 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen
+- 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen (nur Admins)
 - 🏆 **Rankings** auf drei Ebenen: **insgesamt**, **pro Stadt** und **pro Stadtteil** — filterbar nach Fleisch/Veggie und Kategorie
-- 🔎 **Läden finden**: Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung
+- 🔎 **Läden finden** (nur Admins): Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung
 - 🔗 **Google-Maps-Link einfügen** beim Anlegen: Name, Adresse, Position und Stadt werden ausgefüllt (ohne API-Key; Telefon, Website und Öffnungszeiten nur, wenn OpenStreetMap den Laden kennt)
 - 📍 **Laden anlegen** mit Live-Adresssuche, „Mein Standort“, verschiebbarem Pin; Stadt & Stadtteil werden automatisch erkannt
 - 🗺️ **Karte** mit MapLibre GL + OpenFreeMap-Vektorkacheln (kostenlos, ohne API-Key), eigener dunkler Stil, Filter nach Stadt, Art und Mindestscore
@@ -63,6 +63,8 @@ Konten stehen nur in der Datenbank, nie in Env-Variablen. Es gibt keine offene R
   läuft nach 7 Tagen ab und es wird nur sein SHA-256-Hash gespeichert.
 - **Passwort ändern**: unter `/account` (meldet alle anderen Geräte ab)
 - **Passwort vergessen**: `./users.sh set-password --email …` im Container (z. B. Coolify-Terminal)
+- **Admins**: Nur Admins löschen Läden, Städte und Stadtteile und nutzen „Läden finden“. Das erste Konto ist
+  automatisch Admin, weitere per `./users.sh set-admin --email …` (`--remove` nimmt das Recht wieder weg)
 - **Übersicht**: `./users.sh list`
 
 ---
@@ -162,7 +164,7 @@ src/
     api/                 shops · cities · districts · ratings · photos · geocode · auth
   components/            StarRating, MapView/MiniMap, RatingForm, charts/…
   lib/                   db · auth · geocode · scoring · shops · stats · places · chartTheme
-  middleware.ts          Zugriff: Seiten & GET-APIs öffentlich, Anlegen/Bearbeiten/Löschen nur mit Login
+  middleware.ts          Zugriff: Seiten & GET-APIs öffentlich, Anlegen/Bearbeiten/Löschen nur mit Login (Admin-Rechte prüfen die Routen selbst)
 prisma/                  schema.prisma · migrations · users.ts (Konto-CLI) · demo.ts
 uploads/                 Foto-Uploads im Dev-Modus (Docker: /data/uploads, per UPLOAD_DIR)
 Dockerfile               Multi-Stage, Next.js standalone
@@ -174,7 +176,7 @@ docker-compose.yml       app + Daten-Volume
 ```bash
 npm run dev        # Dev-Server
 npm run build      # prisma generate && next build
-npm run users      # Konto-CLI: list · create · set-password
+npm run users      # Konto-CLI: list · create · set-password · set-admin
 npm run seed:demo  # Demo-Daten (nur wenn noch keine Läden existieren)
 npx prisma studio  # DB im Browser inspizieren
 npm run typecheck  # Typecheck

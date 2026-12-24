@@ -66,6 +66,7 @@ export default async function DistrictPage({
           user && <>
             <Link href={`/shops/new?city=${slug}&district=${dslug}`} className="btn-primary"><Plus size={16} /> Laden hier</Link>
             <RenameDelete
+              canDelete={user.isAdmin}
               kind="districts"
               id={district.id}
               name={district.name}

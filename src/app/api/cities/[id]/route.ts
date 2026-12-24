@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { LIVE } from "@/lib/softDelete";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, requireAdmin } from "@/lib/auth";
 import { cleanName, slugify } from "@/lib/slug";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -30,8 +30,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 }
 
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { error } = await requireAdmin();
+  if (error) return error;
   const { id } = await params;
   const shopCount = await prisma.shop.count({ where: { cityId: id, ...LIVE } });
   if (shopCount > 0) {

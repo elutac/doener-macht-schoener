@@ -6,7 +6,7 @@ import { getCurrentUser, type SessionUser } from "@/lib/auth";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * Shop photos can be managed by anyone logged in (like shops themselves);
+ * Shop photos can be managed by anyone logged in (like editing shops);
  * photos attached to a rating belong to that rating's author.
  */
 async function loadEditable(id: string, user: SessionUser) {

@@ -2,10 +2,10 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupTempDatabase } from "@/test/sqlite";
 
-type Viewer = { id: string; name: string; email: string; role: string };
+type Viewer = { id: string; name: string; email: string; role: string; isAdmin: boolean };
 const { cookieStore, currentUser } = vi.hoisted(() => ({
   cookieStore: { set: vi.fn(), get: vi.fn(), delete: vi.fn() },
-  currentUser: { value: null as null | { id: string; name: string; email: string; role: string } },
+  currentUser: { value: null as null | { id: string; name: string; email: string; role: string; isAdmin: boolean } },
 }));
 
 vi.mock("server-only", () => ({}));

@@ -15,6 +15,12 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <PageHeader eyebrow="Konto" title={user.name} subtitle={user.email} />
+      {user.isAdmin && (
+        <p className="text-sm text-ink/55">
+          <span className="chip mr-1.5 text-gold">Admin</span>
+          Du kannst Läden, Städte und Stadtteile löschen und „Läden finden“ nutzen.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Link href="/groups" className="btn py-3"><Users size={16} className="text-gold" /> Meine Gruppen</Link>
         <Link href={`/users/${user.id}`} className="btn py-3"><UserRound size={16} className="text-gold" /> Mein Profil</Link>

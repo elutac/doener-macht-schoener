@@ -87,7 +87,7 @@ export async function createAccount(tx: Prisma.TransactionClient, account: NewAc
   const user = await tx.user.create({
     data: { name: account.name, email: account.email, passwordHash, role: "rater" },
   });
-  return { id: user.id, name: user.name, email: user.email, role: user.role };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, isAdmin: user.isAdmin };
 }
 
 /** Turns a unique-index violation from createAccount into a readable error; passes anything else through. */

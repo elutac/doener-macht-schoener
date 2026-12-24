@@ -15,7 +15,8 @@ model User {
   name         String   @unique
   email        String   @unique
   passwordHash String
-  role         String   @default("rater") // informational only
+  role         String   @default("rater") // informational only, grants nothing
+  isAdmin      Boolean  @default(false) // see requireAdmin in src/lib/auth.ts; set via `users set-admin`
   createdAt    DateTime @default(now())
 
   ratings        Rating[]
