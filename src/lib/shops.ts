@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { LIVE, LIVE_PHOTO } from "@/lib/softDelete";
-import { average, CATEGORIES, type CategoryKey } from "@/lib/scoring";
+import { average, averagePerVoter, CATEGORIES, type CategoryKey } from "@/lib/scoring";
 import { ratingWhere } from "@/lib/raterSelection";
 
 export interface ShopAggregate {
@@ -21,6 +21,8 @@ export interface ShopAggregate {
   boroughName: string | null;
   boroughSlug: string | null;
   ratingCount: number;
+  /** How many different people rated; each has one vote in the scores below. */
+  raterCount: number;
   photoCount: number;
   firstPhoto: string | null;
   overall: number | null;
@@ -46,12 +48,12 @@ type ShopWithRelations = Awaited<
 
 export function aggregateShop(shop: ShopWithRelations): ShopAggregate {
   const ratings = shop.ratings;
-  const prices = ratings
-    .map((r) => r.priceEuro)
-    .filter((p): p is number => typeof p === "number");
+  type Rating = (typeof ratings)[number];
+  // One vote per person: their own ratings are averaged first.
+  const vote = (value: (r: Rating) => number | null, rs = ratings) => averagePerVoter(rs, (r) => r.userId, value);
 
   const categories = {} as Record<CategoryKey, number | null>;
-  for (const c of CATEGORIES) categories[c.key] = average(ratings.map((r) => r[c.key]).filter((v): v is number => v !== null));
+  for (const c of CATEGORIES) categories[c.key] = vote((r) => r[c.key]);
 
   const byUserLists: Record<string, number[]> = {};
   for (const r of ratings) (byUserLists[r.user.name] ??= []).push(r.overall);
@@ -80,12 +82,13 @@ export function aggregateShop(shop: ShopWithRelations): ShopAggregate {
     boroughName: shop.district?.borough?.name ?? null,
     boroughSlug: shop.district?.borough?.slug ?? null,
     ratingCount: ratings.length,
+    raterCount: new Set(ratings.map((r) => r.userId)).size,
     photoCount: shop.photos.length,
     firstPhoto: shop.photos[0]?.filename ?? null,
-    overall: average(ratings.map((r) => r.overall)),
-    overallNormal: average(ratings.filter((r) => r.kind === "normal").map((r) => r.overall)),
-    overallVeggie: average(ratings.filter((r) => r.kind === "veggie").map((r) => r.overall)),
-    avgPrice: average(prices),
+    overall: vote((r) => r.overall),
+    overallNormal: vote((r) => r.overall, ratings.filter((r) => r.kind === "normal")),
+    overallVeggie: vote((r) => r.overall, ratings.filter((r) => r.kind === "veggie")),
+    avgPrice: vote((r) => r.priceEuro),
     lastVisit: lastVisit?.toISOString() ?? null,
     categories,
     byUser,

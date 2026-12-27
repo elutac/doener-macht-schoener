@@ -11,7 +11,7 @@ import { getRaterFilter } from "@/lib/raterFilter";
 import { ratingWhere } from "@/lib/raterSelection";
 import { rankOf } from "@/lib/stats";
 import {
-  average,
+  averagePerVoter,
   CATEGORIES,
   formatEuro,
   formatScore,
@@ -112,7 +112,7 @@ export default async function ShopDetailPage({
     const rs = shopRatings.filter(pred);
     const out: Record<string, number | null> = {};
     for (const c of CATEGORIES)
-      out[c.key] = average(rs.map((r) => r[c.key]).filter((v): v is number => v !== null));
+      out[c.key] = averagePerVoter(rs, (r) => r.userId, (r) => r[c.key]);
     return out;
   };
   const raterNames = [...new Set(shop.ratings.map((r) => r.user.name))];

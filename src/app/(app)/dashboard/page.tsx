@@ -6,7 +6,7 @@ import { getShopAggregates } from "@/lib/shops";
 import { getRaterFilter } from "@/lib/raterFilter";
 import { ratingWhere } from "@/lib/raterSelection";
 import { cityStats, rankGroups, rankShops } from "@/lib/stats";
-import { average, CATEGORIES, formatEuro, formatScore, type CategoryKey } from "@/lib/scoring";
+import { average, averagePerVoter, CATEGORIES, formatEuro, formatScore, type CategoryKey } from "@/lib/scoring";
 import { CHART, chartUserColors, MAX_CHART_RATERS, userColor } from "@/lib/chartTheme";
 import { topRaters } from "@/lib/raters";
 import { consumptionBreakdown } from "@/lib/consumption";
@@ -55,9 +55,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .filter((s) => s.score >= 3.5 && s.avgPrice !== null)
     .sort((a, b) => b.score / b.avgPrice! - a.score / a.avgPrice!)[0];
 
+  // One vote per person and shop, like the shop scores.
+  const perVisitor = (r: (typeof ratings)[number]) => `${r.shopId}:${r.userId}`;
   const catAvg = (pred: (r: (typeof ratings)[number]) => boolean) => {
     const rs = ratings.filter(pred);
-    return Object.fromEntries(CATEGORIES.map((c) => [c.key, average(rs.map((r) => r[c.key]).filter((v): v is number => v !== null))]));
+    return Object.fromEntries(CATEGORIES.map((c) => [c.key, averagePerVoter(rs, perVisitor, (r) => r[c.key])]));
   };
   const kindSeries = [
     ratings.some((r) => r.kind === "normal") && { key: "normal", name: "Fleisch 🥩", color: CHART.normal, values: catAvg((r) => r.kind === "normal") },
@@ -133,8 +135,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Bewertungen" value={ratings.length} hint={`${shops.length} Läden`} />
-        <StatTile label="Ø Gesamt" value={formatScore(average(ratings.map((r) => r.overall)), 2)} hint="alle Bewertungen" />
-        <StatTile label="Ø Preis" value={formatEuro(average(prices))} hint={prices.length ? `${formatEuro(Math.min(...prices))} – ${formatEuro(Math.max(...prices))}` : undefined} />
+        <StatTile label="Ø Gesamt" value={formatScore(averagePerVoter(ratings, perVisitor, (r) => r.overall), 2)} hint="eine Stimme pro Person und Laden" />
+        <StatTile label="Ø Preis" value={formatEuro(averagePerVoter(ratings, perVisitor, (r) => r.priceEuro))} hint={prices.length ? `${formatEuro(Math.min(...prices))} – ${formatEuro(Math.max(...prices))}` : undefined} />
         <StatTile
           label="Einigkeit"
           value={agreement === null ? "–" : `${Math.round(agreement)} %`}

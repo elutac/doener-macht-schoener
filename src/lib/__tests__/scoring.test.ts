@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
   average,
+  averagePerVoter,
   computeOverall,
   formatEuro,
   formatScore,
@@ -53,6 +54,22 @@ describe("computeOverall", () => {
     expect(computeOverall({ geschmack: 5, preisLeistung: 4.5, service: 4, ambiente: 3.5, lage: 0.5 })).toBe(4.15);
     expect(computeOverall({ geschmack: 0.5, preisLeistung: 0.5, service: 0.5, ambiente: 0.5, lage: 0.5 })).toBe(0.5);
     expect(computeOverall(scores({ geschmack: 5, preisLeistung: 5, service: 5, ambiente: 5, lage: 4.5 }))).toBe(4.95);
+  });
+});
+
+describe("averagePerVoter", () => {
+  const avg = (items: Array<[string, number | null]>) => averagePerVoter(items, (i) => i[0], (i) => i[1]);
+
+  it("gives each person one vote, however often they rated", () => {
+    const spam = Array.from({ length: 97_000 }, (): [string, number] => ["pascal", 5]);
+    expect(avg([...spam, ["elias", 2]])).toBe(3.5);
+    expect(avg([["pascal", 5], ["pascal", 2], ["elias", 1]])).toBe(2.25);
+  });
+
+  it("skips nulls and people with only nulls", () => {
+    expect(avg([["a", 4], ["a", null], ["b", null]])).toBe(4);
+    expect(avg([["a", null]])).toBeNull();
+    expect(avg([])).toBeNull();
   });
 });
 

@@ -12,7 +12,8 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - ✉️ **Einladungslinks** statt offener Registrierung: Unter `/account` erstellt man einen einmaligen Link (7 Tage gültig), dort lässt sich auch das eigene Passwort ändern
 - 👥 **Gruppen** (optional): unter `/groups` anlegen und per Link einladen (7 Tage gültig, mehrfach nutzbar, erneuerbar; auch zum Registrieren). Der Filter grenzt Rankings, Scores und Statistik auf eine Gruppe oder einzelne Mitglieder ein. Ohne Filter zählen alle Bewertungen
 - 🙂 **Profile** — jede Person hat eine öffentliche Seite mit Schnitt und Bewertungen (`/users/<id>`)
-- ⭐ **Bewerten** in 5 Kategorien mit halben Sternen (1–5), Gesamt = Mittelwert
+- ⭐ **Bewerten** in 5 Kategorien mit halben Sternen (1–5), Gesamt = gewichteter Mittelwert
+- 🗳️ **Eine Stimme pro Person**: Hat jemand einen Laden mehrfach bewertet (z. B. Fleisch und Veggie), zählt für den Laden nur der eigene Durchschnitt, einmal
 - 🥩🥬 **Fleisch/Veggie** pro Bewertung — jede Person kann pro Laden je eine Fleisch- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
 - 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen (nur Admins)
 - 🏆 **Rankings** auf drei Ebenen: **insgesamt**, **pro Stadt** und **pro Stadtteil** — filterbar nach Fleisch/Veggie und Kategorie

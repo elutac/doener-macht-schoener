@@ -91,6 +91,15 @@ describe("getShopAggregates with a rater selection", () => {
     expect(Object.keys(s.byUser).sort()).toEqual(["Alex", "Sam"]);
   });
 
+  it("counts a person who rated meat and veggie only once", async () => {
+    const extra = await prisma.rating.create({ data: { shopId, userId: a, kind: "veggie", ...scores(2), priceEuro: 7 } });
+    const [s] = await getShopAggregates(undefined, [a, c]);
+    // Alex: (5 + 2) / 2 = 3.5, Mia: 1. Per rating it would be 2.67.
+    expect(s).toMatchObject({ ratingCount: 3, raterCount: 2, overall: 2.25, overallNormal: 3, overallVeggie: 2, avgPrice: 7 });
+    expect(s.categories.geschmack).toBe(2.25);
+    await prisma.rating.delete({ where: { id: extra.id } });
+  });
+
   it("keeps shops the selection has not rated, as unrated", async () => {
     const other = await prisma.user.create({ data: { name: "Neu", email: "neu@example.com", passwordHash: "x" } });
     const [s] = await getShopAggregates(undefined, [other.id]);
