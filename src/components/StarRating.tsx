@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { starsAt } from "@/lib/starDrag";
 
 interface StarRatingProps {
   value: number;
@@ -8,7 +9,7 @@ interface StarRatingProps {
   readOnly?: boolean;
   size?: number;
   label?: string;
-  /** Called with the star value under the pointer, or null when it leaves. */
+  /** Called with the star value under the pointer or finger, or null when it leaves. */
   onHoverChange?: (value: number | null) => void;
 }
 
@@ -18,7 +19,8 @@ const EMPTY = "#3a342a";
 /**
  * Half-step (0.5) star rating from 0.5 to 5.
  * Interactive when onChange is given: click/tap left or right half of a star,
- * or use the arrow keys.
+ * swipe across the stars for more or fewer, or use the arrow keys. The value is
+ * only set on release, so scrolling the page from the stars changes nothing.
  */
 export default function StarRating({
   value,
@@ -29,7 +31,12 @@ export default function StarRating({
   onHoverChange,
 }: StarRatingProps) {
   const [hover, setHoverState] = useState<number | null>(null);
+  // A ref, because several pointer events can arrive before the next render.
+  const lastHover = useRef<number | null>(null);
+  const dragging = useRef(false);
   const setHover = (v: number | null) => {
+    if (v === lastHover.current) return;
+    lastHover.current = v;
     setHoverState(v);
     onHoverChange?.(v);
   };
@@ -46,9 +53,48 @@ export default function StarRating({
     }
   }
 
+  const valueAt = (e: React.PointerEvent<HTMLElement>) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    return starsAt(e.clientX - left, width);
+  };
+
+  const pointerHandlers: React.HTMLAttributes<HTMLDivElement> = {
+    onPointerDown: (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      dragging.current = true;
+      // Keep following the finger when it slides off the stars.
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setHover(valueAt(e));
+    },
+    onPointerMove: (e) => {
+      if (e.isPrimary && (dragging.current || e.pointerType === "mouse")) setHover(valueAt(e));
+    },
+    onPointerUp: (e) => {
+      if (!e.isPrimary || !dragging.current) return;
+      dragging.current = false;
+      onChange!(valueAt(e));
+      setHover(null);
+    },
+    // The browser took over the gesture (vertical scrolling): keep the old value.
+    onPointerCancel: (e) => {
+      if (!e.isPrimary) return;
+      dragging.current = false;
+      setHover(null);
+    },
+    onPointerLeave: () => {
+      if (!dragging.current) setHover(null);
+    },
+  };
+
   return (
     <div
-      className={`inline-flex items-center ${interactive ? "gap-1" : "gap-0.5"}`}
+      // touch-pan-y: sideways swipes are ours, vertical ones still scroll the page.
+      // The vertical padding only enlarges the touch area, not the layout.
+      className={`inline-flex items-center ${
+        interactive
+          ? "-my-2 cursor-pointer touch-pan-y select-none gap-1 py-2 [-webkit-touch-callout:none]"
+          : "gap-0.5"
+      }`}
       style={{ lineHeight: 0 }}
       role={interactive ? "slider" : "img"}
       aria-label={label ?? `${value} von 5 Sternen`}
@@ -57,36 +103,16 @@ export default function StarRating({
       aria-valuenow={interactive ? value : undefined}
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={onKey}
-      onMouseLeave={() => setHover(null)}
+      {...(interactive ? pointerHandlers : {})}
     >
       {[1, 2, 3, 4, 5].map((star) => {
         const fill = shown >= star ? "full" : shown >= star - 0.5 ? "half" : "empty";
         return (
           <span
             key={star}
-            className={`relative inline-block ${interactive ? "cursor-pointer transition-transform hover:scale-110" : ""}`}
+            className={`relative inline-block ${interactive ? "transition-transform hover:scale-110" : ""}`}
             style={{ width: size, height: size }}
           >
-            {interactive && (
-              <>
-                <span
-                  className="absolute inset-y-0 left-0 z-10 w-1/2"
-                  onMouseEnter={() => setHover(star - 0.5)}
-                  onClick={() => {
-                    onChange!(star - 0.5);
-                    setHover(null);
-                  }}
-                />
-                <span
-                  className="absolute inset-y-0 right-0 z-10 w-1/2"
-                  onMouseEnter={() => setHover(star)}
-                  onClick={() => {
-                    onChange!(star);
-                    setHover(null);
-                  }}
-                />
-              </>
-            )}
             <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
               {fill === "half" && (
                 <defs>

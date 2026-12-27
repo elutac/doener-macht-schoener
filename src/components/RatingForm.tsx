@@ -250,7 +250,8 @@ export default function RatingForm({
           const shown = hovered[c.key] ?? scores[c.key];
           const description = starDescription(c.key, shown);
           return (
-            <div key={c.key} className="relative -mx-2 rounded-xl px-2 py-2 hover:bg-raised/60">
+            // select-none: a long press on the stars must not highlight the text next to them.
+            <div key={c.key} className="relative -mx-2 select-none rounded-xl px-2 py-2 hover:bg-raised/60">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 text-sm text-ink/80">
                   <span className="whitespace-nowrap">
