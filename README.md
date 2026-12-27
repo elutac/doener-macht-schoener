@@ -23,6 +23,7 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 📊 **Statistik**: Radar Fleisch vs. Veggie, Bewerter-Vergleich (beliebig viele Personen), Städte-Vergleich, Preis vs. Bewertung, Döner pro Monat, Einigkeit & größte Meinungsverschiedenheiten, Bestenlisten
 - 🎲 **„Wohin heute?“** — Zufallsauswahl, gewichtet nach Score
 - 📷 **Fotos** (mehrere pro Upload), Galerie mit Vollbild, Bildunterschriften bearbeiten & Löschen; beim Löschen bleiben die Bilddateien erhalten
+- 🖼️ **Bild von Google Maps** auf der Ladenseite (optional, nur mit `GOOGLE_MAPS_BROWSER_KEY`): lädt erst nach einem Klick direkt von Google, gespeichert wird nichts
 - 🗑️ **Papierkorb** (`/trash`, Link unter `/account`): Gelöschte Läden, Bewertungen und Fotos bleiben in der Datenbank (`deletedAt`) und lassen sich wiederherstellen; endgültig gelöscht wird nichts
 - 📱 **Mobile-first**: Tab-Leiste unten, „In der Nähe“-Sortierung, Standort-Button auf Karten, Laden direkt per GPS anlegen, Wischgesten in der Fotogalerie, als App installierbar (Homescreen)
 - 🐳 **Docker**-ready für Self-Hosting auf einem VPS
@@ -96,6 +97,16 @@ AUTH_SECRET="<openssl rand -base64 32>"
 
 `DATABASE_URL` musst du **nicht** setzen — Compose überschreibt es fest auf
 `file:/data/doener.db`.
+
+#### Optional: Bilder von Google Maps
+
+1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt mit Rechnungskonto anlegen
+2. **Maps JavaScript API** und **Places UI Kit** aktivieren
+3. API-Schlüssel erstellen und einschränken: Websites → `https://<domain>/*`, APIs → nur die beiden oben
+4. Kontingent (Quota) der beiden APIs begrenzen, damit keine Kosten entstehen können
+5. Als `GOOGLE_MAPS_BROWSER_KEY` in `.env` (Coolify: Environment Variables) eintragen und neu starten
+
+Der Schlüssel ist im Browser sichtbar, die Einschränkung auf die Domain ist also wichtig.
 
 ### 2. Starten
 
