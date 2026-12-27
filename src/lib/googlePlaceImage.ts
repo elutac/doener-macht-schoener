@@ -62,6 +62,7 @@ export function loadGooglePlaces(key: string): Promise<void> {
  */
 export function showPlaceImage(host: HTMLElement, place: ImagePlace, onDone: (found: boolean) => void): void {
   const search = document.createElement("gmp-place-search") as PlaceSearchElement;
+  search.style.colorScheme = "dark";
   const template = document.createElement("template");
   template.slot = "details-item";
   template.content.append(document.createElement("gmp-place-name"));
@@ -85,6 +86,7 @@ export function showPlaceImage(host: HTMLElement, place: ImagePlace, onDone: (fo
 function placeCard(placeId: string, onDone: (found: boolean) => void): HTMLElement {
   const card = document.createElement("gmp-place-details-compact");
   card.setAttribute("orientation", "vertical");
+  card.style.colorScheme = "dark"; // otherwise it follows the device, not the app
   card.style.width = "100%";
   card.style.maxWidth = "none";
 

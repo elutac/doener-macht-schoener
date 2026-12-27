@@ -70,7 +70,7 @@ export default function GooglePlaceImage({ apiKey, name, address, lat, lng }: Im
           {state === "loading" && <Loader2 size={18} className="mx-auto my-6 animate-spin text-ink/40" aria-label="Lädt" />}
           {state === "none" && <p className="py-4 text-center text-sm text-ink/45">Google zeigt für diesen Laden gerade kein Bild.</p>}
           {/* Google's component brings its own attribution, which must stay visible. */}
-          <div ref={host} className={state === "none" ? "hidden" : "overflow-hidden rounded-xl"} style={{ colorScheme: "dark" }} />
+          <div ref={host} className={state === "none" ? "hidden" : "overflow-hidden rounded-xl"} />
         </>
       )}
     </div>
