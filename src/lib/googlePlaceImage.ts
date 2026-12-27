@@ -18,7 +18,7 @@ export interface ImagePlace {
   lng: number;
 }
 
-type PlaceSearchElement = HTMLElement & { places?: unknown[] };
+type PlaceSearchElement = HTMLElement & { places?: { id: string }[] };
 type TextSearchRequest = HTMLElement & {
   textQuery: string;
   maxResultCount: number;
@@ -53,24 +53,50 @@ export function loadGooglePlaces(key: string): Promise<void> {
   return loading;
 }
 
-/** Picture and name of the best match. The name stays visible so that a wrong match is noticed. */
-export function createPlaceImage(place: ImagePlace, onDone: (found: boolean) => void): HTMLElement {
+/**
+ * Fills `host` with Google's card for the best match: large picture, name, link
+ * and attribution. The name stays visible so that a wrong match is noticed.
+ *
+ * Two steps, because the search element only offers thumbnails: it finds the
+ * place, then the details element replaces it. Counts as two of Google's queries.
+ */
+export function showPlaceImage(host: HTMLElement, place: ImagePlace, onDone: (found: boolean) => void): void {
   const search = document.createElement("gmp-place-search") as PlaceSearchElement;
-
+  search.style.colorScheme = "dark";
   const template = document.createElement("template");
   template.slot = "details-item";
-  const media = document.createElement("gmp-place-media");
-  media.setAttribute("lightbox-preferred", "");
-  media.setAttribute("preferred-size", "LARGE");
-  template.content.append(media, document.createElement("gmp-place-name"));
+  template.content.append(document.createElement("gmp-place-name"));
 
   const request = document.createElement("gmp-place-text-search-request") as TextSearchRequest;
   request.maxResultCount = 1;
   request.locationBias = { center: { lat: place.lat, lng: place.lng }, radius: SEARCH_RADIUS };
   request.textQuery = googleMapsSearchText(place);
 
-  search.addEventListener("gmp-load", () => onDone((search.places?.length ?? 0) > 0));
+  search.addEventListener("gmp-load", () => {
+    if (!search.isConnected) return; // the visitor has moved on
+    const id = search.places?.[0]?.id;
+    if (id) host.replaceChildren(placeCard(id, onDone));
+    else onDone(false);
+  });
   search.addEventListener("gmp-error", () => onDone(false));
   search.append(request, template);
-  return search;
+  host.replaceChildren(search);
+}
+
+function placeCard(placeId: string, onDone: (found: boolean) => void): HTMLElement {
+  const card = document.createElement("gmp-place-details-compact");
+  card.setAttribute("orientation", "vertical");
+  card.style.colorScheme = "dark"; // otherwise it follows the device, not the app
+  card.style.width = "100%";
+  card.style.maxWidth = "none";
+
+  const request = document.createElement("gmp-place-details-place-request");
+  request.setAttribute("place", placeId);
+  const media = document.createElement("gmp-place-media");
+  media.setAttribute("lightbox-preferred", "");
+
+  card.addEventListener("gmp-load", () => onDone(true));
+  card.addEventListener("gmp-error", () => onDone(false));
+  card.append(request, media, document.createElement("gmp-place-name"));
+  return card;
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ImageIcon, Loader2 } from "lucide-react";
-import { createPlaceImage, loadGooglePlaces, type ImagePlace } from "@/lib/googlePlaceImage";
+import { loadGooglePlaces, showPlaceImage, type ImagePlace } from "@/lib/googlePlaceImage";
 
 const STORAGE_KEY = "google-bilder";
 
@@ -26,7 +26,7 @@ export default function GooglePlaceImage({ apiKey, name, address, lat, lng }: Im
     setState("loading");
     const done = (found: boolean) => active && setState(found ? "shown" : "none");
     loadGooglePlaces(apiKey).then(
-      () => active && el.replaceChildren(createPlaceImage({ name, address, lat, lng }, done)),
+      () => active && showPlaceImage(el, { name, address, lat, lng }, done),
       () => done(false)
     );
     return () => {
@@ -70,7 +70,7 @@ export default function GooglePlaceImage({ apiKey, name, address, lat, lng }: Im
           {state === "loading" && <Loader2 size={18} className="mx-auto my-6 animate-spin text-ink/40" aria-label="Lädt" />}
           {state === "none" && <p className="py-4 text-center text-sm text-ink/45">Google zeigt für diesen Laden gerade kein Bild.</p>}
           {/* Google's component brings its own attribution, which must stay visible. */}
-          <div ref={host} className={state === "none" ? "hidden" : "overflow-hidden rounded-xl"} style={{ colorScheme: "dark" }} />
+          <div ref={host} className={state === "none" ? "hidden" : "overflow-hidden rounded-xl"} />
         </>
       )}
     </div>
