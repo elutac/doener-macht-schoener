@@ -94,6 +94,8 @@ export async function findCityArea(name: string): Promise<CityArea | null> {
   url.searchParams.set("q", name);
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("limit", "10");
+  url.searchParams.set("polygon_geojson", "1");
+  url.searchParams.set("polygon_threshold", "0.0005"); // about 50 m, keeps the answer small
   const res = await nominatimFetch(url);
   if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
   return pickCityArea((await res.json()) as NominatimPlace[]);

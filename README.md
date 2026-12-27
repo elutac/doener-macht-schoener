@@ -17,7 +17,7 @@ Mit Foto-Uploads, Karte und coolen Dashboards.
 - 🥩🥬 **Fleisch/Veggie** pro Bewertung — jede Person kann pro Laden je eine Fleisch- und eine Veggie-Bewertung abgeben, bearbeiten und löschen
 - 🏙️ **Städte & Stadtteile** — eigene Seiten mit Ranking, Kategorien, Karte; Städte/Stadtteile anlegen, umbenennen, löschen (nur Admins)
 - 🏆 **Rankings** auf drei Ebenen: **insgesamt**, **pro Stadt** und **pro Stadtteil** — filterbar nach Fleisch/Veggie und Kategorie
-- 🔎 **Läden finden** (nur Admins): Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung
+- 🔎 **Läden finden** (nur Admins): Dönerläden automatisch aus OpenStreetMap (Overpass-API, kostenlos) – rund um den eigenen Standort oder eine Stadt, im Umkreis 500 m–5 km; Auswahl per Tipp, Import mit Adresse, Stadt/Stadtteil, Öffnungszeiten, Telefon & Website, Duplikat-Erkennung; dazu Vorschläge aus Overture Maps, die auch fehlende Haus- und Telefonnummern ergänzen (rücknehmbar, Daten in `src/data/`, Aktualisieren mit `scripts/update-overture.py`)
 - 🔗 **Google-Maps-Link einfügen** beim Anlegen: Name, Adresse, Position und Stadt werden ausgefüllt (ohne API-Key; Telefon, Website und Öffnungszeiten nur, wenn OpenStreetMap den Laden kennt)
 - 📍 **Laden anlegen** mit Live-Adresssuche, „Mein Standort“, verschiebbarem Pin; Stadt & Stadtteil werden automatisch erkannt
 - 🗺️ **Karte** mit MapLibre GL + OpenFreeMap-Vektorkacheln (kostenlos, ohne API-Key), eigener dunkler Stil, Filter nach Stadt, Art und Mindestscore

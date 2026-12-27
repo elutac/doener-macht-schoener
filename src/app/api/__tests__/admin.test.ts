@@ -27,6 +27,7 @@ const { DELETE: deleteCity } = await import("@/app/api/cities/[id]/route");
 const { DELETE: deleteDistrict } = await import("@/app/api/districts/[id]/route");
 const { GET: discover } = await import("@/app/api/discover/route");
 const { POST: importPlace } = await import("@/app/api/discover/import/route");
+const { DELETE: undoFills } = await import("@/app/api/discover/fills/route");
 
 const req = (method = "GET", body?: unknown) =>
   new NextRequest("http://localhost/api/test?city=Teststadt", { method, body: body ? JSON.stringify(body) : undefined });
@@ -67,6 +68,7 @@ const actions: [string, () => Promise<Response>, number][] = [
   ["delete a city", () => deleteCity(req("DELETE"), ctx("c1")), 200],
   ["search for shops", () => discover(req()), 404], // mocked: city unknown
   ["import a shop", () => importPlace(req("POST", {})), 400], // empty entry
+  ["undo added values", () => undoFills(), 200],
 ];
 
 describe("admin-only actions", () => {

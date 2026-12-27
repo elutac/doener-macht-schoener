@@ -5,19 +5,20 @@ import { reverseGeocode } from "@/lib/geocode";
 import { resolvePlace } from "@/lib/places";
 import { validPosition } from "@/lib/shopInput";
 import { restoreShop } from "@/lib/trash";
+import { fillShops } from "@/lib/shopFill";
 
 const str = (v: unknown, max = 300) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
 
-/** Import one place found via OpenStreetMap as a shop. */
+/** Import one place found via OpenStreetMap or Overture Maps as a shop. */
 export async function POST(req: NextRequest) {
   const { error } = await requireAdmin();
   if (error) return error;
 
   const p = await req.json().catch(() => ({}));
-  const osmId = str(p.osmId, 40);
+  const osmId = str(p.osmId, 60);
   const name = str(p.name, 120);
-  if (!osmId || !/^(node|way|relation)\/\d+$/.test(osmId) || !name) {
+  if (!osmId || !/^((node|way|relation)\/\d+|overture\/[0-9a-f-]{36})$/.test(osmId) || !name) {
     return NextResponse.json({ error: "Ungültiger Eintrag" }, { status: 400 });
   }
   if (!validPosition(p.lat, p.lng)) {
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
   if (!city) city = "Unbekannt";
 
   const place = await resolvePlace({ cityName: city, districtName: district ?? "", lat: p.lat, lng: p.lng });
-  const shop = await prisma.shop.create({
+  const { id } = await prisma.shop.create({
     data: {
       name,
       address: address || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`,
@@ -64,7 +65,9 @@ export async function POST(req: NextRequest) {
       openingHours: str(p.openingHours),
       ...place,
     },
-    include: { city: true, district: true },
   });
+  // OSM often has no house or phone number. The import counts even if this fails.
+  await fillShops({ id }).catch((e) => console.error("[overture] adding missing values failed", e));
+  const shop = await prisma.shop.findUnique({ where: { id }, include: { city: true, district: true } });
   return NextResponse.json({ shop }, { status: 201 });
 }

@@ -10,7 +10,13 @@ export interface NominatimPlace {
   category?: string;
   type?: string;
   addresstype?: string;
+  geojson?: Boundary;
 }
+
+/** GeoJSON outline, points as [lng, lat]. */
+export type Boundary =
+  | { type: "Polygon"; coordinates: number[][][] }
+  | { type: "MultiPolygon"; coordinates: number[][][][] };
 
 export interface CityArea {
   /** Overpass area id (relation id + 3 600 000 000). */
@@ -19,6 +25,7 @@ export interface CityArea {
   displayName: string;
   lat: number;
   lng: number;
+  boundary?: Boundary;
 }
 
 // Address types that make sense as "all döner shops in …".
@@ -53,5 +60,23 @@ export function pickCityArea(items: NominatimPlace[]): CityArea | null {
     displayName: best.display_name,
     lat: parseFloat(best.lat),
     lng: parseFloat(best.lon),
+    ...(best.geojson?.type === "Polygon" || best.geojson?.type === "MultiPolygon" ? { boundary: best.geojson } : {}),
   };
+}
+
+/** Is the point inside the outline? Holes count as outside. */
+export function insideBoundary(boundary: Boundary, lat: number, lng: number): boolean {
+  const polygons = boundary.type === "Polygon" ? [boundary.coordinates] : boundary.coordinates;
+  // Even-odd rule over all rings of a polygon, so holes cancel out.
+  return polygons.some((rings) => {
+    let inside = false;
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i];
+        const [xj, yj] = ring[j];
+        if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+    }
+    return inside;
+  });
 }
