@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Neuer Laden" };
 export default async function NewShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ city?: string; district?: string }>;
+  searchParams: Promise<{ city?: string; district?: string; for?: string }>;
 }) {
   const user = await requireUser("/shops/new");
   const sp = await searchParams;
@@ -28,7 +28,7 @@ export default async function NewShopPage({
     <div>
       <PageHeader
         eyebrow="Neuer Spot"
-        title="Laden hinzufügen"
+        title={sp.for === "rating" ? "Neue Bewertung" : "Laden hinzufügen"}
         subtitle={
           <>
             Google-Maps-Link einfügen oder Adresse suchen, fertig.{" "}

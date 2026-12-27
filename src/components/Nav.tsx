@@ -126,8 +126,8 @@ export default function Nav({ userName }: { userName: string | null }) {
           ))}
           {userName ? (
             <Link
-              href="/shops/new"
-              aria-label="Laden hinzufügen"
+              href="/shops/new?for=rating"
+              aria-label="Neue Bewertung"
               className="mx-auto -mt-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold text-night shadow-glow active:scale-95"
             >
               <Plus size={26} strokeWidth={2.5} />
