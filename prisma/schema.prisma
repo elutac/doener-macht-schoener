@@ -80,7 +80,7 @@ model Shop {
   lat        Float
   lng        Float
   notes      String?
-  /// OpenStreetMap reference ("node/123") for shops imported via discovery.
+  /// Where an imported shop comes from: OpenStreetMap ("node/123") or Overture Maps ("overture/<id>").
   osmId        String?  @unique
   website      String?
   phone        String?
@@ -94,9 +94,26 @@ model Shop {
   ratings  Rating[]
   photos   Photo[]
   orderPresets OrderPreset[]
+  fills        ShopFill[]
 
   @@index([cityId])
   @@index([districtId])
+}
+
+/// A value added automatically from Overture Maps, kept so it can be undone. See src/lib/shopFill.ts.
+model ShopFill {
+  id        String    @id @default(cuid())
+  shopId    String
+  field     String // "address" | "phone"
+  oldValue  String?
+  newValue  String
+  source    String // Overture place id
+  createdAt DateTime  @default(now())
+  undoneAt  DateTime?
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, field])
 }
 
 model Rating {

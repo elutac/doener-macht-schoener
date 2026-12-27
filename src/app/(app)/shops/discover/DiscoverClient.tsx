@@ -26,6 +26,8 @@ interface Result {
   openingHours?: string;
   cuisine?: string;
   isDoner: boolean;
+  /** Only in Overture Maps, which also lists places that are long gone. */
+  suggestion?: boolean;
   existingShopId: string | null;
 }
 
@@ -58,7 +60,7 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
       if (data.area) setCityLabel(data.area.name);
       setResults(list);
       // Preselect clear döner places that aren't in the app yet.
-      setSelected(new Set(list.filter((x) => x.isDoner && !x.existingShopId).map((x) => x.osmId)));
+      setSelected(new Set(list.filter((x) => x.isDoner && !x.suggestion && !x.existingShopId).map((x) => x.osmId)));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -221,6 +223,7 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
                           <div className="flex items-center gap-2">
                             <span className="truncate font-medium">{r.name}</span>
                             {!r.isDoner && <span className="chip shrink-0">{r.cuisine?.split(";")[0] ?? "türkisch"}</span>}
+                            {r.suggestion && <span className="chip shrink-0">Vorschlag</span>}
                           </div>
                           <div className="truncate text-xs text-ink/45">{address(r) || "Adresse wird ermittelt"}</div>
                           {(r.openingHours || r.website) && (
@@ -239,7 +242,8 @@ export default function DiscoverClient({ cities }: { cities: Array<{ name: strin
           )}
 
           <p className="text-center text-[11px] text-ink/35">
-            Daten © OpenStreetMap-Mitwirkende (ODbL). Fehlt ein Laden? <Link href="/shops/new" className="text-gold/70 hover:text-gold">Manuell anlegen</Link>
+            Daten © OpenStreetMap-Mitwirkende (ODbL) und Overture Maps Foundation. „Vorschlag“ heißt: steht nicht in
+            OpenStreetMap, bitte vorher prüfen, ob es den Laden noch gibt. Fehlt ein Laden? <Link href="/shops/new" className="text-gold/70 hover:text-gold">Manuell anlegen</Link>
           </p>
         </>
       )}

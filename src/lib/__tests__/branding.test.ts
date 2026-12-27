@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 /** The app is open to anyone via invite links — no personal names in shipped code or docs. */
 const ROOT = join(__dirname, "..", "..", "..");
 const SCAN = ["src", "prisma", "README.md", "users.sh"];
-const SKIP = /(__tests__|node_modules|migrations|\.db$)/;
+// overture-doener.json: names of real shops, they may contain any first name.
+const SKIP = /(__tests__|node_modules|migrations|overture-doener\.json|\.db$)/;
 
 function files(p: string): string[] {
   if (SKIP.test(p)) return [];
