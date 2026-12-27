@@ -182,7 +182,20 @@ export default async function ShopDetailPage({
             <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-card/50" />
           </>
         )}
-        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-8">
+        <div className="relative md:flex md:items-center">
+        {googleKey && (
+          <div className="p-3 pb-0 md:w-72 md:shrink-0 md:p-5 md:pr-0 lg:w-96">
+            <GooglePlaceImage
+              key={shop.id}
+              apiKey={googleKey}
+              name={shop.name}
+              address={shop.address}
+              lat={shop.lat}
+              lng={shop.lng}
+            />
+          </div>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-8">
           <div className="min-w-0 flex-1">
             <Breadcrumbs
               items={[
@@ -264,6 +277,7 @@ export default async function ShopDetailPage({
               </div>
             </div>
           </div>
+        </div>
         </div>
       </section>
 
@@ -421,19 +435,6 @@ export default async function ShopDetailPage({
               <LoginPrompt from={`/shops/${shop.id}`} title="Selbst probiert?" />
             )}
           </div>
-
-          {googleKey && (
-            <div className="order-4 lg:order-none">
-              <GooglePlaceImage
-                key={shop.id}
-                apiKey={googleKey}
-                name={shop.name}
-                address={shop.address}
-                lat={shop.lat}
-                lng={shop.lng}
-              />
-            </div>
-          )}
 
           <div className="order-4 lg:order-none">
           <PhotoGallery

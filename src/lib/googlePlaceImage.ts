@@ -87,6 +87,9 @@ function placeCard(placeId: string, onDone: (found: boolean) => void): HTMLEleme
   const card = document.createElement("gmp-place-details-compact");
   card.setAttribute("orientation", "vertical");
   card.style.colorScheme = "dark"; // otherwise it follows the device, not the app
+  card.style.setProperty("--gmp-mat-color-surface", "#1a1713");
+  card.style.border = "none";
+  card.style.borderRadius = "0"; // the page rounds the corners
   card.style.width = "100%";
   card.style.maxWidth = "none";
 

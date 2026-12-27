@@ -43,36 +43,45 @@ export default function GooglePlaceImage({ apiKey, name, address, lat, lng }: Im
     } catch { /* ignore */ }
   }
 
-  return (
-    <div className="card p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="font-display text-lg font-semibold">Bild von Google Maps</h3>
-        {allowed && (
-          <button onClick={() => choose(false)} className="text-xs text-ink/45 hover:text-gold">
-            Nicht mehr laden
-          </button>
-        )}
-      </div>
-      {!allowed ? (
-        <>
-          <button onClick={() => choose(true)} className="btn w-full justify-center">
+  if (!allowed) {
+    return (
+      <div>
+        <button
+          onClick={() => choose(true)}
+          className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-3 rounded-xl border border-line bg-[radial-gradient(circle_at_30%_20%,#2a241b,#1a1713)] text-sm font-medium text-ink/70 transition hover:border-gold/50 hover:text-gold"
+        >
+          <span className="text-5xl" aria-hidden>🥙</span>
+          <span className="flex items-center gap-2">
             <ImageIcon size={15} /> Bild laden
-          </button>
-          <p className="mt-2 text-xs text-ink/45">
-            Das Bild kommt direkt von Google. Google sieht dabei deine IP-Adresse. Deine Wahl gilt auf diesem Gerät für alle Läden.{" "}
-            <a href="https://policies.google.com/privacy?hl=de" target="_blank" rel="noreferrer" className="underline hover:text-gold">
-              Datenschutz bei Google
-            </a>
-          </p>
-        </>
-      ) : (
-        <>
-          {state === "loading" && <Loader2 size={18} className="mx-auto my-6 animate-spin text-ink/40" aria-label="Lädt" />}
-          {state === "none" && <p className="py-4 text-center text-sm text-ink/45">Google zeigt für diesen Laden gerade kein Bild.</p>}
-          {/* Google's component brings its own attribution, which must stay visible. */}
-          <div ref={host} className={state === "none" ? "hidden" : "overflow-hidden rounded-xl"} />
-        </>
+          </span>
+        </button>
+        <p className="mt-2 text-[11px] leading-snug text-ink/40">
+          Kommt direkt von Google, Google sieht dabei deine IP-Adresse. Gilt auf diesem Gerät für alle Läden.{" "}
+          <a href="https://policies.google.com/privacy?hl=de" target="_blank" rel="noreferrer" className="underline hover:text-gold">
+            Datenschutz
+          </a>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {state === "loading" && (
+        <div className="flex aspect-[3/2] w-full items-center justify-center rounded-xl bg-raised">
+          <Loader2 size={20} className="animate-spin text-ink/40" aria-label="Lädt" />
+        </div>
       )}
+      {state === "none" && (
+        <p className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-ink/45">
+          Google zeigt für diesen Laden gerade kein Bild.
+        </p>
+      )}
+      {/* Google's component brings its own attribution, which must stay visible. */}
+      <div ref={host} className={state === "shown" ? "overflow-hidden rounded-xl border border-line" : "h-0 overflow-hidden"} />
+      <button onClick={() => choose(false)} className="mt-1.5 text-[11px] text-ink/35 hover:text-gold">
+        Google-Bilder nicht mehr laden
+      </button>
     </div>
   );
 }
