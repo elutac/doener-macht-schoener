@@ -100,7 +100,7 @@ export function rankShops(
     }))
     .filter((s): s is ShopAggregate & { score: number } => s.score !== null)
     .filter((s) => kind === "all" || scoreFor(s, kind) !== null)
-    .sort((a, b) => b.score - a.score || b.ratingCount - a.ratingCount);
+    .sort((a, b) => b.score - a.score || b.raterCount - a.raterCount);
 }
 
 /** 1-based rank of a shop in a list ranked by overall, or null. */

@@ -61,6 +61,29 @@ export function average(nums: number[]): number | null {
   return Math.round((sum / nums.length) * 100) / 100;
 }
 
+/**
+ * Average where every voter counts once: first each voter's own mean, then the
+ * mean of those. So nobody gets more weight by rating more often. Null values
+ * are skipped; voters with only nulls don't count.
+ */
+export function averagePerVoter<T>(
+  items: T[],
+  voter: (item: T) => string,
+  value: (item: T) => number | null
+): number | null {
+  const byVoter = new Map<string, { sum: number; count: number }>();
+  for (const item of items) {
+    const v = value(item);
+    if (v === null) continue;
+    const entry = byVoter.get(voter(item)) ?? { sum: 0, count: 0 };
+    entry.sum += v;
+    entry.count++;
+    byVoter.set(voter(item), entry);
+  }
+  // Only the final result is rounded (in average).
+  return average([...byVoter.values()].map((e) => e.sum / e.count));
+}
+
 /** Map an overall score (1..5) to an emoji for map markers / badges. */
 export function scoreEmoji(score: number | null): string {
   if (score === null) return "🥙";
