@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleMapsUrl } from "@/lib/googleMaps";
+import { googleMapsSearchText, googleMapsUrl } from "@/lib/googleMaps";
 
 const query = (url: string) => new URL(url).searchParams.get("query");
 
@@ -26,5 +26,12 @@ describe("googleMapsUrl", () => {
   it("falls back to name and coordinates without an address", () => {
     expect(query(googleMapsUrl({ name: "Imbiss", address: "  ", lat: 52.5, lng: 13.4 }))).toBe("Imbiss 52.5,13.4");
     expect(query(googleMapsUrl({ name: "Imbiss", lat: 52.5, lng: 13.4 }))).toBe("Imbiss 52.5,13.4");
+  });
+});
+
+describe("googleMapsSearchText", () => {
+  it("joins name and address, or uses the name alone", () => {
+    expect(googleMapsSearchText({ name: " Imren ", address: "Boddinstr. 56, Berlin" })).toBe("Imren, Boddinstr. 56, Berlin");
+    expect(googleMapsSearchText({ name: "Imren", address: " " })).toBe("Imren");
   });
 });

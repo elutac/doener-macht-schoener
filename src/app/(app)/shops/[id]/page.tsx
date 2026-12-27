@@ -37,6 +37,7 @@ import StarRating from "@/components/StarRating";
 import RatingForm, { type ExistingRating } from "@/components/RatingForm";
 import RadarPanel from "@/components/charts/RadarPanel";
 import MiniMap from "@/components/MiniMap";
+import GooglePlaceImage from "@/components/GooglePlaceImage";
 import PhotoGallery from "@/components/PhotoGallery";
 import ConfirmDeleteButton from "@/components/ConfirmDeleteButton";
 import EditRatingButton from "@/components/EditRatingButton";
@@ -166,6 +167,7 @@ export default async function ShopDetailPage({
   const showConsumptionFilter = [...consumptionCounts.values()].some((n) => n > 0);
   const listedRatings = filterByConsumption(shop.ratings, consumptionFilter);
 
+  const googleKey = process.env.GOOGLE_MAPS_BROWSER_KEY;
   const cover = shop.photos[0]?.filename;
   const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lng}`;
 
@@ -419,6 +421,19 @@ export default async function ShopDetailPage({
               <LoginPrompt from={`/shops/${shop.id}`} title="Selbst probiert?" />
             )}
           </div>
+
+          {googleKey && (
+            <div className="order-4 lg:order-none">
+              <GooglePlaceImage
+                key={shop.id}
+                apiKey={googleKey}
+                name={shop.name}
+                address={shop.address}
+                lat={shop.lat}
+                lng={shop.lng}
+              />
+            </div>
+          )}
 
           <div className="order-4 lg:order-none">
           <PhotoGallery

@@ -10,6 +10,8 @@ services:
       DATABASE_URL: "file:/data/doener.db"
       # REQUIRED in prod — generate with: openssl rand -base64 32
       AUTH_SECRET: "${AUTH_SECRET:?set AUTH_SECRET in your .env}"
+      # Optional, see .env.example: pictures from Google Maps on shop pages.
+      GOOGLE_MAPS_BROWSER_KEY: "${GOOGLE_MAPS_BROWSER_KEY:-}"
     volumes:
       - doener-db:/data
       # Photos now live on doener-db under /data/uploads. The old uploads volume is
