@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ImageIcon, Loader2 } from "lucide-react";
-import { createPlaceImage, loadGooglePlaces, type ImagePlace } from "@/lib/googlePlaceImage";
+import { loadGooglePlaces, showPlaceImage, type ImagePlace } from "@/lib/googlePlaceImage";
 
 const STORAGE_KEY = "google-bilder";
 
@@ -26,7 +26,7 @@ export default function GooglePlaceImage({ apiKey, name, address, lat, lng }: Im
     setState("loading");
     const done = (found: boolean) => active && setState(found ? "shown" : "none");
     loadGooglePlaces(apiKey).then(
-      () => active && el.replaceChildren(createPlaceImage({ name, address, lat, lng }, done)),
+      () => active && showPlaceImage(el, { name, address, lat, lng }, done),
       () => done(false)
     );
     return () => {
