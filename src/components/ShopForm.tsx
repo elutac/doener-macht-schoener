@@ -39,9 +39,12 @@ export interface ShopFormValues {
 export default function ShopForm({
   cities,
   initial,
+  rateNext = false,
 }: {
   cities: CityOption[];
   initial: ShopFormValues;
+  /** Coming from "Neue Bewertung": go straight to the rating form after saving. */
+  rateNext?: boolean;
 }) {
   const router = useRouter();
   const editing = !!initial.id;
@@ -202,7 +205,7 @@ export default function ShopForm({
       return;
     }
     const { shop } = await res.json();
-    router.push(`/shops/${shop.id}`);
+    router.push(`/shops/${shop.id}${rateNext ? "#bewerten" : ""}`);
     router.refresh();
   }
 
@@ -403,7 +406,7 @@ export default function ShopForm({
         <div className="flex gap-2">
           <button type="submit" disabled={saving || !hasPos} className="btn-primary flex-1 py-2.5">
             {saving && <Loader2 size={16} className="animate-spin" />}
-            {editing ? "Änderungen speichern" : "Laden anlegen"}
+            {editing ? "Änderungen speichern" : rateNext ? "Anlegen und bewerten" : "Laden anlegen"}
           </button>
           <button type="button" onClick={() => router.back()} className="btn">Abbrechen</button>
         </div>

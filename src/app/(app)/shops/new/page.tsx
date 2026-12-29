@@ -28,7 +28,7 @@ export default async function NewShopPage({
     <div>
       <PageHeader
         eyebrow="Neuer Spot"
-        title={sp.for === "rating" ? "Neue Bewertung" : "Laden hinzufügen"}
+        title="Laden hinzufügen"
         subtitle={
           <>
             Google-Maps-Link einfügen oder Adresse suchen, fertig.{" "}
@@ -40,6 +40,7 @@ export default async function NewShopPage({
       />
       <ShopForm
         cities={cities}
+        rateNext={sp.for === "rating"}
         initial={{
           name: "",
           address: "",

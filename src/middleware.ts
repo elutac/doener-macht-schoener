@@ -10,7 +10,7 @@ import { authSecret } from "@/lib/authSecret";
  */
 const COOKIE_NAME = "doener_session";
 
-const AUTH_ONLY_PAGES = [/^\/account\/?$/, /^\/groups\/?$/, /^\/shops\/new\/?$/, /^\/shops\/discover\/?$/, /^\/shops\/[^/]+\/edit\/?$/];
+const AUTH_ONLY_PAGES = [/^\/account\/?$/, /^\/groups\/?$/, /^\/ratings\/new\/?$/, /^\/shops\/new\/?$/, /^\/shops\/discover\/?$/, /^\/shops\/[^/]+\/edit\/?$/];
 // /api/health is polled by Coolify/Docker and uptime monitors without a session.
 const PUBLIC_API = [/^\/api\/auth\/(login|logout|invite|join)$/, /^\/api\/health$/];
 const PUBLIC_API_GET = [

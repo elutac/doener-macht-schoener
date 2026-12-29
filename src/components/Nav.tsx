@@ -91,8 +91,8 @@ export default function Nav({ userName }: { userName: string | null }) {
             </Link>
             {userName ? (
               <>
-                <Link href="/shops/new" className="btn-primary hidden sm:inline-flex">
-                  <Plus size={16} /> Laden
+                <Link href="/ratings/new" className="btn-primary hidden sm:inline-flex" aria-label="Neue Bewertung">
+                  <Plus size={16} /> Bewertung
                 </Link>
                 <Link
                   href="/account"
@@ -126,7 +126,7 @@ export default function Nav({ userName }: { userName: string | null }) {
           ))}
           {userName ? (
             <Link
-              href="/shops/new?for=rating"
+              href="/ratings/new"
               aria-label="Neue Bewertung"
               className="mx-auto -mt-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold text-night shadow-glow active:scale-95"
             >

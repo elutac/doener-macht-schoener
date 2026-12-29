@@ -28,7 +28,7 @@ export default function RaterFilterBar({ groups, selection }: { groups: RaterGro
   }, [open]);
 
   // Forms and account pages show no scores, and a profile always shows that one person.
-  if (/^\/(account|groups|users|shops\/new|shops\/discover|shops\/[^/]+\/(edit|rate))/.test(pathname)) return null;
+  if (/^\/(account|groups|users|ratings\/new|shops\/new|shops\/discover|shops\/[^/]+\/(edit|rate))/.test(pathname)) return null;
 
   const active = groups.find((g) => g.id === selection?.groupId);
   const apply = (value: string | null) => {
